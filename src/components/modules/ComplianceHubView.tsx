@@ -1,3 +1,4 @@
+import { ModuleHeader } from '../ModuleHeader';
 import React, { useState } from 'react';
 import { Building2, ShieldAlert, CheckCircle2, AlertTriangle, FileCheck, ArrowRight } from 'lucide-react';
 import { COMPLIANCE_GUIDES } from '../../data/legalData';
@@ -6,14 +7,10 @@ export const ComplianceHubView: React.FC = () => {
   const [selectedGuide, setSelectedGuide] = useState(COMPLIANCE_GUIDES[0]);
 
   return (
-    <div className="bg-white text-neutral-900 min-h-screen py-8">
+    <div className="bg-white text-neutral-900 min-h-screen pb-8">
+      <ModuleHeader title="Regulatory & Corporate Compliance Hub" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="lawpex-module-hero bg-yellow-100 border border-yellow-400/70 rounded-2xl p-6 sm:p-8 mb-8 shadow-xl">
-          <span className="bg-yellow-400 text-neutral-950 text-[10px] font-black px-2.5 py-0.5 rounded uppercase">
-            MODULE 11
-          </span>
-          <h1 className="text-2xl sm:text-4xl font-black font-serif text-neutral-900 mt-2">Regulatory & Corporate Compliance Hub</h1>
+        <div className="mb-6 pt-5 sm:mb-8 sm:pt-7">
           <p className="text-xs sm:text-sm text-neutral-700 max-w-3xl mt-1">
             Tailored compliance checklists and risk frameworks for Banks, Insurance, Oil & Gas (NUPRC), Corporate Governance (CAMA 2020), Anti-Money Laundering (SCUML/NFIU), and Data Protection (NDPA 2023).
           </p>

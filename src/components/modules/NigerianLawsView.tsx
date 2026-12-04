@@ -1,3 +1,4 @@
+import { ModuleHeader } from '../ModuleHeader';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -6,9 +7,7 @@ import {
   ChevronUp,
   ChevronRight,
   ArrowLeft,
-  BookOpen,
   FileText,
-  Landmark,
 } from 'lucide-react';
 import {
   FEDERAL_LAWS,
@@ -17,8 +16,10 @@ import {
   STATE_LAW_BOOKS,
   StateLawBook,
   federalLawFullText,
+  federalLawCitation,
   stateLawBookBySlug,
 } from '../../data/lawsLibrary';
+import { LibraryCard } from '../LibraryCard';
 import { DocumentActions } from '../DocumentActions';
 import { OfficialPdfReader } from '../OfficialPdfReader';
 import { OfficialTextReader } from '../OfficialTextReader';
@@ -53,65 +54,23 @@ export const NigerianLawsView: React.FC<NigerianLawsViewProps> = ({ libraryId, s
 // ---------------------------------------------------------------------------
 
 const LibraryDirectory: React.FC = () => (
-  <div className="bg-white text-neutral-900 min-h-screen py-8">
+  <div className="bg-white text-neutral-900 min-h-screen pb-8">
+    <ModuleHeader title="Nigerian Laws & Statutes" />
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div className="lawpex-module-hero bg-yellow-100 border border-yellow-400/70 rounded-2xl p-6 sm:p-8 mb-8 shadow-xl">
-        <span className="bg-yellow-400 text-neutral-950 text-[10px] font-black px-2.5 py-0.5 rounded uppercase">
-          Module 3
-        </span>
-        <h1 className="text-2xl sm:text-4xl font-black font-serif text-neutral-900 mt-2">
-          Nigerian Laws & Statutes
-        </h1>
+      <div className="mb-6 pt-5 sm:mb-8 sm:pt-7">
         <p className="text-xs sm:text-sm text-neutral-700 max-w-3xl mt-1 leading-relaxed">
           The Laws of the Federation of Nigeria, and the laws of the 36 states and the Federal
           Capital Territory.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <Link
-          to="/nigerian-laws/federation"
-          data-lawpex-reveal
-          className="bg-yellow-100 border border-neutral-200 hover:border-yellow-500/50 rounded-2xl p-6 transition shadow-lg group"
-        >
-          <div className="lawpex-no-reveal w-10 h-10 rounded-xl bg-yellow-400/20 border border-yellow-400/70 flex items-center justify-center">
-            <BookOpen className="w-5 h-5 text-yellow-700" />
-          </div>
-          <h2 className="text-base font-black font-serif text-neutral-900 group-hover:text-yellow-700 transition mt-3">
-            Laws of the Federation of Nigeria
-          </h2>
-          <p className="text-[11px] text-neutral-600 mt-1.5 leading-relaxed">
-            The federal Acts — the 1999 Constitution, CAMA 2020, the Evidence Act 2011, ACJA 2015,
-            the Land Use Act, the Electoral Act 2026 and the rest of the statute book.
-          </p>
-          <div className="mt-4 pt-3 border-t border-neutral-200 flex items-center justify-between">
-            <span className="text-[11px] text-neutral-500">{FEDERAL_LAWS.length} federal laws</span>
-            <ChevronRight className="w-4 h-4 text-yellow-700" />
-          </div>
-        </Link>
-
-        <Link
-          to="/nigerian-laws/states"
-          data-lawpex-reveal
-          className="bg-yellow-100 border border-neutral-200 hover:border-yellow-500/50 rounded-2xl p-6 transition shadow-lg group"
-        >
-          <div className="lawpex-no-reveal w-10 h-10 rounded-xl bg-yellow-400/20 border border-yellow-400/70 flex items-center justify-center">
-            <Landmark className="w-5 h-5 text-yellow-700" />
-          </div>
-          <h2 className="text-base font-black font-serif text-neutral-900 group-hover:text-yellow-700 transition mt-3">
-            Laws of the 36 states of Nigeria
-          </h2>
-          <p className="text-[11px] text-neutral-600 mt-1.5 leading-relaxed">
-            The High Court and Magistrates’ Courts Laws, administration of criminal justice, land
-            registration, tenancy, the child, revenue and the environment — state by state.
-          </p>
-          <div className="mt-4 pt-3 border-t border-neutral-200 flex items-center justify-between">
-            <span className="text-[11px] text-neutral-500">
-              {STATE_LAW_BOOKS.length} jurisdictions
-            </span>
-            <ChevronRight className="w-4 h-4 text-yellow-700" />
-          </div>
-        </Link>
+      <div className="grid gap-3 md:grid-cols-2 sm:gap-5">
+        <LibraryCard to="/nigerian-laws/federation" title="Laws of the Federation of Nigeria"
+          description="Browse the Constitution and federal Acts, including the Evidence Act, CAMA and the Land Use Act."
+          count={`${FEDERAL_LAWS.length} federal laws`} illustration="federal-statutes" tone="bg-[#f8efdb]" />
+        <LibraryCard to="/nigerian-laws/states" title="State laws and the FCT"
+          description="Choose a jurisdiction to find its laws on courts, land, tenancy, revenue and family matters."
+          count={`${STATE_LAW_BOOKS.length} jurisdictions`} illustration="state-atlas" tone="bg-[#e1efe6]" />
       </div>
     </div>
   </div>
@@ -142,9 +101,10 @@ const FederationLibrary: React.FC = () => {
   );
 
   return (
-    <div className="bg-white text-neutral-900 min-h-screen py-8">
+    <div className="bg-white text-neutral-900 min-h-screen pb-8">
+      <ModuleHeader title="Laws of the Federation of Nigeria" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-yellow-100 border border-yellow-400/70 rounded-2xl p-6 sm:p-8 mb-8 shadow-xl">
+        <div className="mb-6 pt-5 sm:mb-8 sm:pt-7">
           <Link
             to="/nigerian-laws"
             className="inline-flex items-center gap-1.5 text-[11px] font-bold text-yellow-700 hover:text-yellow-800 uppercase tracking-wider"
@@ -152,10 +112,6 @@ const FederationLibrary: React.FC = () => {
             <ArrowLeft className="w-3.5 h-3.5" />
             Nigerian laws
           </Link>
-
-          <h1 className="text-2xl sm:text-4xl font-black font-serif text-neutral-900 mt-2">
-            Laws of the Federation of Nigeria
-          </h1>
           <p className="text-xs sm:text-sm text-neutral-700 max-w-3xl mt-1 leading-relaxed">
             The federal statute book, grouped by subject. Laws marked “full text” open section by
             section.
@@ -280,9 +236,10 @@ const FederalLawPage: React.FC<{ law: FederalLawEntry }> = ({ law }) => {
   }, [law]);
 
   return (
-    <div className="min-h-screen bg-white py-8 text-neutral-900">
+    <div className="min-h-screen bg-white pb-8 text-neutral-900">
+      <ModuleHeader title={law.title} />
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="mb-6 border-b border-neutral-200 pb-5">
+        <div className="mb-6 pt-5 sm:mb-8 sm:pt-7">
           <Link
             to="/nigerian-laws/federation"
             className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-yellow-700 hover:text-yellow-900"
@@ -302,8 +259,7 @@ const FederalLawPage: React.FC<{ law: FederalLawEntry }> = ({ law }) => {
                   </span>
                 )}
               </div>
-              <h1 className="mt-2 max-w-4xl font-serif text-2xl font-black sm:text-4xl">{law.title}</h1>
-              <p className="mt-1 font-mono text-xs text-neutral-600">{law.citation} · {law.year}</p>
+              <p className="mt-1 font-mono text-xs text-neutral-600">{federalLawCitation(law)}</p>
               <p className="mt-3 max-w-3xl text-sm leading-7 text-neutral-700">{law.description}</p>
             </div>
           </div>
@@ -318,9 +274,7 @@ const FederalLawPage: React.FC<{ law: FederalLawEntry }> = ({ law }) => {
             <LegalDocumentReader
               documentText={loadedDocumentText}
               title={law.title}
-              documentLabel={`${law.citation} · ${law.year} · Official source text`}
               documentId={law.id}
-              backPath="/nigerian-laws/federation"
               documentPath={law.documentPath}
               pageCount={law.documentPages}
             />
@@ -389,9 +343,10 @@ const StateDirectory: React.FC = () => {
   const books = STATE_LAW_BOOKS.filter((book) => !needle || book.state.toLowerCase().includes(needle));
 
   return (
-    <div className="bg-white text-neutral-900 min-h-screen py-8">
+    <div className="bg-white text-neutral-900 min-h-screen pb-8">
+      <ModuleHeader title="Laws of the 36 states of Nigeria" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-yellow-100 border border-yellow-400/70 rounded-2xl p-6 sm:p-8 mb-8 shadow-xl">
+        <div className="mb-6 pt-5 sm:mb-8 sm:pt-7">
           <Link
             to="/nigerian-laws"
             className="inline-flex items-center gap-1.5 text-[11px] font-bold text-yellow-700 hover:text-yellow-800 uppercase tracking-wider"
@@ -399,10 +354,6 @@ const StateDirectory: React.FC = () => {
             <ArrowLeft className="w-3.5 h-3.5" />
             Nigerian laws
           </Link>
-
-          <h1 className="text-2xl sm:text-4xl font-black font-serif text-neutral-900 mt-2">
-            Laws of the 36 states of Nigeria
-          </h1>
           <p className="text-xs sm:text-sm text-neutral-700 max-w-3xl mt-1 leading-relaxed">
             Choose a state to see the laws that govern practice there — the courts, criminal justice,
             land, tenancy, the child, revenue and the environment.
@@ -461,9 +412,10 @@ const StateLawPage: React.FC<{ book: StateLawBook }> = ({ book }) => {
   );
 
   return (
-    <div className="bg-white text-neutral-900 min-h-screen py-8">
+    <div className="bg-white text-neutral-900 min-h-screen pb-8">
+      <ModuleHeader title={book.state} />
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-yellow-100 border border-yellow-400/70 rounded-2xl p-6 sm:p-8 mb-8 shadow-xl">
+        <div className="mb-6 pt-5 sm:mb-8 sm:pt-7">
           <Link
             to="/nigerian-laws/states"
             className="inline-flex items-center gap-1.5 text-[11px] font-bold text-yellow-700 hover:text-yellow-800 uppercase tracking-wider"
@@ -471,8 +423,6 @@ const StateLawPage: React.FC<{ book: StateLawBook }> = ({ book }) => {
             <ArrowLeft className="w-3.5 h-3.5" />
             All states
           </Link>
-
-          <h1 className="text-2xl sm:text-4xl font-black font-serif text-neutral-900 mt-2">{book.state}</h1>
           <p className="text-[11px] text-yellow-700 font-mono mt-1">{book.citation}</p>
 
           <div className="mt-6 relative">

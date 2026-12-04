@@ -1,3 +1,4 @@
+import { ModuleHeader } from '../ModuleHeader';
 import React, { useState } from 'react';
 import { Check } from 'lucide-react';
 import { SubscriptionTier } from '../../types';
@@ -88,16 +89,11 @@ export const PricingView: React.FC<PricingViewProps> = ({ currentTier, onUpgrade
   ];
 
   return (
-    <div className="bg-white text-neutral-900 min-h-screen py-12">
+    <div className="bg-white text-neutral-900 min-h-screen pb-12">
+      <ModuleHeader title="Simple, Transparent Subscriptions for Nigerian Legal Practice" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="text-center max-w-3xl mx-auto space-y-4 mb-12">
-          <span className="bg-yellow-400 text-neutral-950 text-xs font-black px-3 py-1 rounded-full uppercase tracking-wider">
-            LAWPEX SUBSCRIPTION PLANS
-          </span>
-          <h1 className="text-3xl sm:text-5xl font-black font-serif text-neutral-900">
-            Simple, Transparent Subscriptions for Nigerian Legal Practice
-          </h1>
+        <div className="text-center max-w-3xl mx-auto space-y-4 pt-5 mb-12">
           <p className="text-sm text-neutral-600">
             Empower your law practice with Nigeria's #1 AI Legal Research & Litigation Engine.
           </p>

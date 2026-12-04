@@ -1,18 +1,11 @@
+import { ModuleHeader } from '../ModuleHeader';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import {
   ChevronRight,
   ArrowLeft,
-  Award,
-  Scale,
-  BookOpen,
-  ClipboardList,
-  Library,
-  CalendarDays,
   Users,
-  MapPin,
   FileText,
-  Landmark,
   X,
 } from 'lucide-react';
 import { LANDMARK_CASES } from '../../data/legalData';
@@ -32,9 +25,6 @@ interface CaseLawViewProps {
   /** Judgment taken from the URL (`/case-law/case/:caseId`). */
   caseId?: string;
 }
-
-const CASE_PAGE_BG =
-  'bg-[radial-gradient(circle_at_12%_0%,rgba(250,204,21,0.22),transparent_30rem),linear-gradient(180deg,#fffdf6,#ffffff_24rem)]';
 
 const SOURCE_LINKED_CASE_IDS = new Set([
   'case-001', 'case-002', 'case-003', 'case-004', 'case-005', 'case-006',
@@ -69,6 +59,14 @@ export const CaseLawView: React.FC<CaseLawViewProps> = ({ courtSlug, caseId }) =
 
 
 type CaseDetailTab = 'ratio' | 'digest' | 'principles' | 'authorities' | 'whole';
+
+const CASE_SECTIONS: { id: CaseDetailTab; label: string; short: string }[] = [
+  { id: 'ratio', label: 'Ratio decidendi', short: 'Ratio' },
+  { id: 'digest', label: 'Case digest', short: 'Digest' },
+  { id: 'principles', label: 'Principles of law', short: 'Principles' },
+  { id: 'authorities', label: 'Authorities & notes', short: 'Notes' },
+  { id: 'whole', label: 'Read the whole case', short: 'Whole case' },
+];
 
 const CaseDetail: React.FC<{ judgment: CaseLaw; availableCases: CaseAuthorityReport[] }> = ({ judgment, availableCases }) => {
   const [document, setDocument] = useState<CaseJudgmentDocument | null>(null);
@@ -160,130 +158,73 @@ const CaseDetail: React.FC<{ judgment: CaseLaw; availableCases: CaseAuthorityRep
     if (tab === 'principles' || tab === 'whole') loadFullJudgment();
   }, [loadFullJudgment, tab]);
 
-  const caseSectionTabs: { id: CaseDetailTab; icon: React.ElementType; label: string; mobileLabel: string; kicker: string }[] = [
-    { id: 'ratio', icon: Award, label: 'Ratio decidendi', mobileLabel: 'Ratio', kicker: 'Binding reasons' },
-    { id: 'digest', icon: ClipboardList, label: 'Case digest', mobileLabel: 'Digest', kicker: 'Facts and decision' },
-    { id: 'principles', icon: Scale, label: 'Principles of law', mobileLabel: 'Principles', kicker: 'Legal propositions' },
-    { id: 'authorities', icon: Library, label: 'Authorities & notes', mobileLabel: 'Notes', kicker: 'Cases, statutes, practice' },
-    { id: 'whole', icon: BookOpen, label: 'Read the whole case', mobileLabel: 'Whole case', kicker: 'Full judgment' },
-  ];
   const selectCaseSection = (nextTab: CaseDetailTab) => {
+    setSourceDestination(null);
     setTab(nextTab);
-    window.requestAnimationFrame(() => {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
+    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   };
 
   return (
-    <div className={`lawpex-case-section ${CASE_PAGE_BG} min-h-screen py-4 text-neutral-900 sm:py-12`}>
-      <div className="mx-auto max-w-[112rem] px-2 sm:px-6 2xl:px-10">
-        <div className="grid grid-cols-[4.75rem_minmax(0,1fr)] items-start gap-2.5 sm:gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[19.5rem_minmax(0,1fr)]">
-          <aside className="lawpex-case-mobile-rail sticky top-[4.5rem] z-20 self-start lg:top-4 lg:z-auto">
-            <div className="overflow-hidden rounded-xl border border-amber-200 bg-white/96 shadow-[0_20px_60px_-48px_rgba(24,20,17,0.8)] backdrop-blur-xl lg:rounded-[1.15rem]">
-              <div className="hidden border-b border-amber-100 bg-[#fff8dc] px-4 py-4 lg:block">
-                <Link
-                  to="/case-law"
-                  className="lawpex-focus-ring inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.13em] text-amber-800 hover:bg-amber-50"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                  Case Laws search
-                </Link>
-                <p className="mt-4 text-[10px] font-black uppercase tracking-[0.18em] text-amber-700">
-                  Case sections
-                </p>
-                <h2 className="mt-1.5 text-lg font-black leading-tight tracking-tight text-neutral-950">
-                  {judgment.title}
-                </h2>
-                <p className="mt-1 text-xs font-black leading-5 text-amber-800">{judgment.citation}</p>
-              </div>
-
-              <nav className="lawpex-scrollbar-hide flex max-h-[calc(100dvh-5.5rem)] flex-col gap-1.5 overflow-y-auto p-1.5 lg:max-h-none lg:gap-2 lg:overflow-visible lg:p-2" aria-label="Case sections">
-                {caseSectionTabs.map((item, index) => (
-                  <TabButton
-                    key={item.id}
-                    active={tab === item.id}
-                    icon={item.icon}
-                    number={index + 1}
-                    label={item.label}
-                    mobileLabel={item.mobileLabel}
-                    description={item.kicker}
-                    onClick={() => selectCaseSection(item.id)}
-                  />
-                ))}
-              </nav>
-
-            </div>
-          </aside>
-
-          <main className="min-w-0 space-y-4 xl:max-w-none">
-            <div className="relative overflow-hidden rounded-[1.1rem] border border-amber-200 bg-white p-4 shadow-[0_18px_55px_-44px_rgba(24,20,17,0.72)] sm:rounded-[1.35rem] sm:p-6 lg:p-7">
-              <div className="absolute inset-y-0 right-0 hidden w-40 bg-[linear-gradient(135deg,rgba(250,204,21,0.18),transparent_62%)] sm:block" />
-              <h1 className="relative max-w-5xl text-2xl font-black leading-tight tracking-tight text-neutral-950 sm:text-3xl">
-                {judgment.title}
-              </h1>
-              <p className="relative mt-2 max-w-5xl break-words text-sm font-black leading-6 text-amber-700 sm:text-base">
-                {judgment.citation}
-              </p>
-
-              <div className="relative mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))]">
-                <MetaCard icon={Landmark} label="Court" value={judgment.court} />
-                <MetaCard icon={MapPin} label="Division" value={judgment.judicialDivision ?? 'Not supplied'} />
-                <MetaCard icon={CalendarDays} label="Delivered" value={judgment.dateDelivered ?? String(judgment.year)} />
-                <MetaCard
-                  icon={Users}
-                  label="Panel"
-                  value={`${judgment.presidingJudges.length} justice${judgment.presidingJudges.length === 1 ? '' : 's'}`}
-                />
-              </div>
-
-              <div className="relative mt-3 flex flex-wrap gap-1.5 sm:mt-4 sm:gap-2">
-                <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[10px] font-bold leading-4 text-neutral-700 sm:text-[11px]">
-                  {judgment.areaOfLaw}
-                </span>
-                <span className="rounded-full border border-amber-200 bg-white px-2.5 py-1 text-[10px] font-bold leading-4 text-neutral-700 sm:text-[11px]">
-                  {judgment.subject}
-                </span>
-                {(judgment.catchwords ?? []).map((catchword) => (
-                  <span
-                    key={catchword}
-                    className="rounded-full border border-neutral-800 bg-neutral-950 px-2.5 py-1 text-[10px] font-bold leading-4 text-yellow-200 sm:text-[11px]"
-                  >
-                    {catchword}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <section className="min-w-0" aria-live="polite">
-              {tab === 'ratio' && (
-                <RatioPanel
-                  judgment={fullJudgment}
-                  isSourceReady={!judgment.hasFullJudgment || documentStatus === 'ready'}
-                  onOpenRatio={loadFullJudgment}
-                  onReadFullJudgment={() => selectCaseSection('whole')}
-                  onOpenSource={(reference) => {
-                    setSourceLayoutExpanded(true);
-                    setSourceDestination(reference);
-                    setTab('whole');
-                  }}
-                />
-              )}
-              {tab === 'digest' && <DigestPanel judgment={judgment} />}
-              {tab === 'principles' && <PrinciplesPanel judgment={judgment} />}
-              {tab === 'authorities' && <AuthoritiesPanel judgment={judgment} availableCases={availableCases} />}
-              {tab === 'whole' && (
-                <WholeCasePanel
-                  judgment={fullJudgment}
-                  status={documentStatus}
-                  revealAllPages={sourceLayoutExpanded}
-                />
-              )}
-            </section>
-          </main>
+    <article className="lawpex-case-section min-h-screen bg-white pb-10 text-stone-950 [--case-tracker-top:7rem]">
+      <ModuleHeader title={judgment.title} />
+      <div className="bg-[#faf8f1]">
+        <div className="mx-auto max-w-[62rem] px-4 pb-5 pt-2 sm:px-8 sm:pb-7 sm:pt-4">
+          <Link to="/case-law" className="lawpex-focus-ring inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-medium text-stone-600 hover:underline">
+            <ArrowLeft aria-hidden="true" className="size-4" />Case law
+          </Link>
+          <p className="mt-2 font-semibold text-amber-800">{judgment.citation}</p>
+          <p className="mt-2 text-sm text-stone-700">
+            {judgment.court} <span aria-hidden="true">·</span> {judgment.dateDelivered || judgment.year}
+          </p>
+          <details className="mt-1">
+            <summary className="lawpex-focus-ring w-fit cursor-pointer rounded-sm py-2 text-sm font-semibold">Case details</summary>
+            <dl className="grid gap-x-6 gap-y-3 py-2 text-sm sm:grid-cols-2">
+              <div><dt className="font-semibold">Division</dt><dd>{judgment.judicialDivision || 'Not supplied'}</dd></div>
+              <div><dt className="font-semibold">Panel</dt><dd>{judgment.presidingJudges.length} {judgment.presidingJudges.length === 1 ? 'justice' : 'justices'}</dd></div>
+              {judgment.areaOfLaw && <div><dt className="font-semibold">Area of law</dt><dd>{judgment.areaOfLaw}</dd></div>}
+              {judgment.subject && <div><dt className="font-semibold">Subject</dt><dd>{judgment.subject}</dd></div>}
+              {!!judgment.catchwords?.length && <div className="sm:col-span-2"><dt className="font-semibold">Catchwords</dt><dd>{judgment.catchwords.join(' · ')}</dd></div>}
+            </dl>
+          </details>
         </div>
-
       </div>
-    </div>
+      <nav aria-label="Case sections" className="sticky top-16 z-20 border-b border-stone-200 bg-white">
+        <div className="lawpex-scrollbar-hide mx-auto flex max-w-[62rem] overflow-x-auto px-2 sm:px-8">
+          {CASE_SECTIONS.map(({ id, label, short }, index) => (
+            <button key={id} type="button" onClick={() => selectCaseSection(id)}
+              aria-label={`${index + 1}. ${label}`} aria-current={tab === id ? 'page' : undefined}
+              className="lawpex-focus-ring h-[47px] shrink-0 grow whitespace-nowrap border-b-2 border-transparent px-1 text-[0.8125rem] font-medium text-stone-600 hover:bg-stone-50 focus-visible:-outline-offset-4 aria-[current=page]:border-amber-500 aria-[current=page]:font-bold aria-[current=page]:text-stone-950 sm:px-3 sm:text-sm">
+              <span className="md:hidden">{short}</span><span className="hidden md:inline">{label}</span>
+            </button>
+          ))}
+        </div>
+      </nav>
+      <section aria-label={CASE_SECTIONS.find((section) => section.id === tab)?.label} className="mx-auto min-w-0 max-w-[62rem] scroll-mt-28 px-4 pt-5 sm:px-8 sm:pt-7">
+        {tab === 'ratio' && (
+          <RatioPanel
+            judgment={fullJudgment}
+            isSourceReady={!judgment.hasFullJudgment || documentStatus === 'ready'}
+            onOpenRatio={loadFullJudgment}
+            onReadFullJudgment={() => selectCaseSection('whole')}
+            onOpenSource={(reference) => {
+              setSourceLayoutExpanded(true);
+              setSourceDestination(reference);
+              setTab('whole');
+            }}
+          />
+        )}
+        {tab === 'digest' && <DigestPanel judgment={judgment} />}
+        {tab === 'principles' && <PrinciplesPanel judgment={judgment} />}
+        {tab === 'authorities' && <AuthoritiesPanel judgment={judgment} availableCases={availableCases} />}
+        {tab === 'whole' && (
+          <WholeCasePanel
+            judgment={fullJudgment}
+            status={documentStatus}
+            revealAllPages={sourceLayoutExpanded}
+          />
+        )}
+      </section>
+    </article>
   );
 };
 
@@ -406,8 +347,12 @@ const RATIO_LIST_PAGE_SIZE = 12;
 const ratioPreview = (body?: string) => {
   if (!body) return '';
   const normalized = body.replace(/\s+/g, ' ').trim();
-  return normalized.length > 280 ? `${normalized.slice(0, 277).trimEnd()}...` : normalized;
+  return normalized.length > 280 ? `${normalized.slice(0, 280).replace(/\s+\S*$/, '')}…` : normalized;
 };
+
+// Some older reports use the opening words of the quotation as the heading.
+const hasDistinctRatioHeading = (point: RatioPoint) =>
+  !point.body?.replace(/\s+/g, ' ').trim().startsWith(point.heading);
 
 const RatioPanel: React.FC<{
   judgment: CaseLaw;
@@ -455,34 +400,29 @@ const RatioPanel: React.FC<{
   return (
     <Section
       title="Ratio decidendi"
-      subtitle="Each ratio is listed by its legal proposition. Open any item to read the judge's exact words without summary."
+      subtitle="Select a proposition to read the judge’s words and source reference."
     >
       {ratioPoints.length > 0 && !activeRatio ? (
-        <div className="min-h-[68vh] divide-y divide-amber-100 rounded-2xl border border-amber-200 bg-white">
+        <div className="divide-y divide-stone-200">
             {visibleRatioPoints.map((point, index) => (
               <button
                 key={`${point.heading}-${index}`}
                 type="button"
                 onClick={() => openRatio(index)}
-                className="group flex min-h-[10.5rem] w-full gap-4 p-5 text-left text-neutral-800 transition hover:bg-amber-50/80 active:scale-[0.995] sm:min-h-[12rem] sm:gap-5 sm:p-7 lg:p-8"
+                className="lawpex-focus-ring group flex w-full gap-3 rounded-sm py-4 text-left text-neutral-800 hover:bg-stone-50 sm:gap-4"
               >
-                <span className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#facc15] text-base font-black text-neutral-950 shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] sm:h-12 sm:w-12 sm:text-lg">
+                <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-amber-100 text-[0.8125rem] font-semibold text-amber-950">
                   {index + 1}
                 </span>
-                <span className="flex min-w-0 flex-1 flex-col gap-3">
-                  <span className="inline-flex w-fit max-w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-sm font-black uppercase leading-6 text-amber-950 shadow-[inset_0_1px_0_rgba(255,255,255,0.55)] sm:px-4 sm:py-2 sm:text-base sm:leading-7">
-                    {judgment.title}
-                  </span>
-                  <RatioHeadingText heading={point.heading} />
+                <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  {hasDistinctRatioHeading(point) && <RatioHeadingText heading={point.heading} />}
                   {point.body && (
-                    <span className="max-w-5xl font-[Georgia,ui-serif,serif] text-sm leading-7 text-neutral-500 sm:text-base">
+                    <span className="max-w-[74ch] font-serif text-base leading-relaxed text-stone-700">
                       {ratioPreview(point.body)}
                     </span>
                   )}
-                  <span className="mt-auto inline-flex items-center justify-end text-amber-700">
-                    <ChevronRight className="h-5 w-5 transition group-hover:translate-x-1" />
-                  </span>
                 </span>
+                <ChevronRight aria-hidden="true" className="mt-1 size-4 shrink-0 text-stone-500" />
               </button>
             ))}
             {visibleRatioCount < ratioPoints.length && (
@@ -501,7 +441,7 @@ const RatioPanel: React.FC<{
             )}
         </div>
       ) : activeRatio ? (
-        <div id="ratio-decidendi-reader" className="scroll-mt-24 min-h-[70vh]">
+        <div id="ratio-decidendi-reader" className="scroll-mt-32">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <button
               type="button"
@@ -520,7 +460,7 @@ const RatioPanel: React.FC<{
             </button>
           </div>
 
-          <article className="mt-5 w-full rounded-2xl border border-amber-300 bg-[#fff9d7] p-5 sm:p-8 lg:p-10 xl:p-12">
+          <article className="mt-5 w-full max-w-[75ch] py-3">
             <p className="text-lg font-black leading-8 tracking-tight text-neutral-950 sm:text-2xl">
               {judgment.title}
             </p>
@@ -528,10 +468,10 @@ const RatioPanel: React.FC<{
               Ratio {activeRatioIndex + 1} of {ratioPoints.length}
             </p>
             <h3 className="mt-4 max-w-6xl break-words [overflow-wrap:anywhere] text-2xl font-black leading-tight tracking-tight text-neutral-950 sm:text-3xl sm:leading-tight">
-              {activeRatio.heading}
+              {hasDistinctRatioHeading(activeRatio) ? activeRatio.heading : 'Judgment extract'}
             </h3>
             {activeRatio.body && (
-              <blockquote className="mt-8 max-w-7xl whitespace-pre-wrap border-l-4 border-amber-500 pl-5 font-[Georgia,ui-serif,serif] text-[17px] leading-9 text-neutral-900 sm:pl-7 sm:text-xl sm:leading-10">
+              <blockquote className="mt-5 whitespace-pre-wrap border-l-2 border-amber-400 pl-3 font-serif text-[1.0625rem] leading-[1.7] text-stone-900 sm:pl-5 sm:text-lg">
                 {activeRatio.body}
               </blockquote>
             )}
@@ -572,7 +512,7 @@ const RatioHeadingText: React.FC<{ heading: string }> = ({ heading }) => {
 
   if (parts.length < 2) {
     return (
-      <span className="min-w-0 text-sm font-black leading-7 tracking-[0.02em] text-neutral-950 sm:text-base sm:leading-8">
+      <span className="min-w-0 text-base font-semibold leading-snug text-neutral-950 sm:text-base sm:leading-8">
         {heading}
       </span>
     );
@@ -582,7 +522,7 @@ const RatioHeadingText: React.FC<{ heading: string }> = ({ heading }) => {
   const issue = parts[parts.length - 1];
 
   return (
-    <span className="min-w-0 text-sm font-black leading-7 tracking-[0.02em] sm:text-base sm:leading-8">
+    <span className="min-w-0 text-base font-semibold leading-snug sm:text-base sm:leading-8">
       <span className="text-amber-700">{category}</span>
       <span className="text-amber-700"> - </span>
       <span className="text-neutral-950">{issue}</span>
@@ -2533,20 +2473,26 @@ const ReportPageTracker: React.FC<{
     const updateActivePage = () => {
       const trackerBottom = tracker.getBoundingClientRect().bottom;
       const viewportBottom = window.innerHeight;
-      const visiblePage = pages.reduce(
-        (best, page) => {
-          const box = page.getBoundingClientRect();
-          const visibleHeight = Math.max(0, Math.min(box.bottom, viewportBottom) - Math.max(box.top, trackerBottom));
-          const distanceFromTracker = Math.abs(box.top - trackerBottom);
-
-          if (visibleHeight > best.visibleHeight) return { visibleHeight, distanceFromTracker, page };
-          if (visibleHeight === best.visibleHeight && distanceFromTracker < best.distanceFromTracker) {
-            return { visibleHeight, distanceFromTracker, page };
-          }
-          return best;
-        },
-        { visibleHeight: -1, distanceFromTracker: Number.POSITIVE_INFINITY, page: pages[0] },
-      ).page;
+      // Report pages are in reading order. Skip pages above the tracker,
+      // then compare only those that intersect the reading area.
+      let first = 0;
+      let end = pages.length;
+      while (first < end) {
+        const mid = Math.floor((first + end) / 2);
+        if (pages[mid].getBoundingClientRect().bottom <= trackerBottom) first = mid + 1;
+        else end = mid;
+      }
+      let visiblePage = pages[Math.min(first, pages.length - 1)];
+      let largestHeight = 0;
+      for (let i = first; i < pages.length; i += 1) {
+        const box = pages[i].getBoundingClientRect();
+        if (box.top >= viewportBottom) break;
+        const height = Math.min(box.bottom, viewportBottom) - Math.max(box.top, trackerBottom);
+        if (height > largestHeight) {
+          largestHeight = height;
+          visiblePage = pages[i];
+        }
+      }
 
       const nextPage = Number(visiblePage.dataset.reportPageNumber);
       if (Number.isFinite(nextPage)) setPageNumber((current) => current === nextPage ? current : nextPage);
@@ -2564,7 +2510,7 @@ const ReportPageTracker: React.FC<{
   return (
     <div
       ref={trackerRef}
-      className="sticky top-16 z-30 border-b-2 border-neutral-300 bg-white/95 px-3 py-2 backdrop-blur sm:px-8"
+      className="sticky top-[var(--case-tracker-top,4rem)] z-10 border-b-2 border-neutral-300 bg-white/95 px-3 py-2 backdrop-blur sm:px-8"
       data-report-page-tracker
     >
       <div className="grid gap-1 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
@@ -2751,64 +2697,6 @@ const CaseOpeningPage: React.FC<{ judgment: CaseLaw }> = ({ judgment }) => {
   );
 };
 
-const TabButton: React.FC<{
-  active: boolean;
-  icon: React.ElementType;
-  number: number;
-  label: string;
-  mobileLabel: string;
-  description?: string;
-  onClick: () => void;
-}> = ({ active, icon: Icon, number, label, mobileLabel, description, onClick }) => (
-  <button
-    onClick={onClick}
-    aria-current={active ? 'page' : undefined}
-    aria-label={`${number}. ${label}`}
-    title={`${number}. ${label}`}
-    className={`relative flex min-h-[4.65rem] w-full flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-center transition duration-300 active:scale-[0.97] lg:min-h-14 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-xl lg:px-3.5 lg:py-3 lg:text-left ${
-      active
-        ? 'bg-[#facc15] text-neutral-950 shadow-[0_12px_30px_-20px_rgba(180,126,18,0.9)] ring-1 ring-amber-500/35'
-        : 'border border-amber-200 bg-white text-neutral-700 hover:border-amber-400 hover:bg-amber-50'
-    }`}
-  >
-    <span className={`absolute left-1.5 top-1.5 text-[9px] font-black leading-none lg:hidden ${active ? 'text-neutral-800' : 'text-amber-700'}`}>
-      {number}
-    </span>
-    <span
-      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md lg:h-8 lg:w-8 lg:rounded-lg ${
-        active ? 'bg-white/55 text-neutral-950' : 'bg-amber-50 text-amber-700'
-      }`}
-    >
-      <Icon className="h-4 w-4" />
-    </span>
-    <span className="min-w-0 max-w-full">
-      <span className="block text-[9px] font-black leading-[1.05] lg:hidden">{mobileLabel}</span>
-      <span className="hidden truncate text-xs font-black leading-5 lg:block lg:text-[13px]">{number}. {label}</span>
-      {description && (
-        <span className={`hidden truncate text-[10px] font-bold leading-4 lg:block ${active ? 'text-neutral-800' : 'text-neutral-500'}`}>
-          {description}
-        </span>
-      )}
-    </span>
-  </button>
-);
-
-const MetaCard: React.FC<{ icon: React.ElementType; label: string; value: string }> = ({
-  icon: Icon,
-  label,
-  value,
-}) => (
-  <div className="min-h-0 rounded-lg border border-amber-100 bg-[#fffdf6] px-3 py-2.5">
-    <div className="flex min-w-0 flex-col gap-1 text-yellow-700 lg:flex-row lg:items-center lg:gap-2">
-      <span className="flex items-center gap-1.5">
-        <Icon className="h-3.5 w-3.5 shrink-0" />
-        <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider">{label}</span>
-      </span>
-      <span className="min-w-0 break-words text-xs font-semibold leading-snug text-neutral-950 lg:truncate">{value}</span>
-    </div>
-  </div>
-);
-
 const MiniHeading: React.FC<{ icon: React.ElementType; label: string }> = ({ icon: Icon, label }) => (
   <div className="flex items-center gap-2 text-amber-700">
     <Icon className="h-[18px] w-[18px]" />
@@ -2867,10 +2755,10 @@ const Section: React.FC<{ title: string; subtitle: string; children: React.React
   subtitle,
   children,
 }) => (
-  <div className="rounded-[1.15rem] border border-amber-200 bg-[#fffdf6] p-5 shadow-[0_18px_55px_-44px_rgba(24,20,17,0.72)] sm:rounded-[1.5rem] sm:p-7 lg:p-9">
-    <div className="mb-6 border-b border-amber-100 pb-5 sm:mb-7 sm:pb-6">
+  <div className="min-w-0">
+    <div className="mb-1 border-b border-stone-200 pb-4">
       <h2 className="text-2xl font-black tracking-tight text-neutral-950 sm:text-[28px]">{title}</h2>
-      <p className="mt-2 max-w-6xl text-base leading-7 text-neutral-600 sm:text-[17px] sm:leading-8">{subtitle}</p>
+      <p className="mt-1 max-w-[70ch] text-sm leading-relaxed text-stone-600">{subtitle}</p>
     </div>
     {children}
   </div>

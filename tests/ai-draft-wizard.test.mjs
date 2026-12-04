@@ -150,8 +150,8 @@ test('assistant route is presented as the Ai Draft Wizard throughout navigation'
   ]);
 
   assert.match(routes, /label: 'Ai Draft Wizard'/);
-  assert.match(launcher, /Ai Draft Wizard/);
-  assert.match(footer, /Ai Draft Wizard/);
+  assert.match(launcher, /Create draft/i);
+  assert.match(footer, /Draft wizard/i);
   assert.match(dashboard, /Launch Ai Draft Wizard/);
 });
 

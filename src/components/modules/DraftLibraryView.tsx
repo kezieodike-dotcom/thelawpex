@@ -1,3 +1,5 @@
+import { ModuleHeader } from '../ModuleHeader';
+import { CardIllustration } from '../LibraryCard';
 import React, { useState } from 'react';
 import { FileText, Search, Sparkles, Download, Copy, Check, ChevronRight } from 'lucide-react';
 import { LEGAL_DRAFTS_DATA } from '../../data/legalData';
@@ -6,6 +8,11 @@ import { LegalDraft } from '../../types';
 interface DraftLibraryViewProps {
   onCustomizeDraft: (draft: LegalDraft) => void;
 }
+
+const draftArt: Record<LegalDraft['category'], string> = {
+  Civil: 'draft', Criminal: 'criminal-law', Commercial: 'finance', Corporate: 'corporate',
+  Property: 'property', Family: 'family', Appellate: 'appeal-steps', Affidavits: 'affidavit',
+};
 
 export const DraftLibraryView: React.FC<DraftLibraryViewProps> = ({ onCustomizeDraft }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -23,14 +30,10 @@ export const DraftLibraryView: React.FC<DraftLibraryViewProps> = ({ onCustomizeD
   });
 
   return (
-    <div className="bg-white text-neutral-900 min-h-screen py-8">
+    <div className="bg-white text-neutral-900 min-h-screen pb-8">
+      <ModuleHeader title="Legal Draft & Process Library" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="lawpex-module-hero bg-yellow-100 border border-yellow-400/70 rounded-2xl p-6 sm:p-8 mb-8 shadow-xl">
-          <span className="bg-yellow-400 text-neutral-950 text-[10px] font-black px-2.5 py-0.5 rounded uppercase">
-            MODULE 6
-          </span>
-          <h1 className="text-2xl sm:text-4xl font-black font-serif text-neutral-900 mt-2">Legal Draft & Process Library</h1>
+        <div className="mb-6 pt-5 sm:mb-8 sm:pt-7">
           <p className="text-xs sm:text-sm text-neutral-700 max-w-3xl mt-1">
             Over 1,200 editable court process templates: Writs, Motions on Notice, Affidavits, Written Addresses, Notices of Appeal, Agreements, and Legal Opinions formatted for Nigerian High Courts & Appellate Courts.
           </p>
@@ -81,9 +84,10 @@ export const DraftLibraryView: React.FC<DraftLibraryViewProps> = ({ onCustomizeD
                   <span className="text-[10px] text-neutral-500 font-mono">{draft.downloadCount} downloads</span>
                 </div>
 
-                <h3 className="text-base font-bold font-serif text-neutral-900 group-hover:text-yellow-700 transition">
-                  {draft.title}
-                </h3>
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="font-serif text-base font-bold text-neutral-900">{draft.title}</h3>
+                  <CardIllustration name={draftArt[draft.category]} className="w-16 shrink-0" />
+                </div>
 
                 <p className="text-xs text-neutral-600 line-clamp-2 leading-relaxed">{draft.description}</p>
               </div>

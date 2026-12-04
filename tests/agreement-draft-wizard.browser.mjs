@@ -35,6 +35,7 @@ try {
   await panel.getByLabel('Names of parties', { exact: false }).fill('Ada: assignor; Chidi: assignee');
   await panel.getByLabel('Describe the nature', { exact: false }).fill('The assignor agrees to sell land in Port Harcourt to the assignee.');
   await panel.getByLabel('Drafting instructions', { exact: false }).fill('Draft a deed with completion conditions.');
+  await panel.locator('summary').filter({ hasText: 'Supporting documents' }).click();
   await panel.locator('input[type=file]').setInputFiles({ name: 'title.txt', mimeType: 'text/plain', buffer: Buffer.from('Existing title particulars') });
   await courtChoice.click();
   assert.equal(await page.getByLabel('Matter title', { exact: false }).inputValue(), 'Court brief retained');

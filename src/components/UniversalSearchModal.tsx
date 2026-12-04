@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -22,6 +22,9 @@ import {
   LANDMARK_CASES,
   NIGERIAN_LAWS_DATA,
 } from '../data/legalData';
+import { useNavigate } from 'react-router-dom';
+import { normalizeCaseSearchText } from '../lib/caseSearch';
+import { FEDERAL_LAWS, STATE_LAW_BOOKS } from '../data/lawsLibrary';
 import { usePublishedCases } from '../lib/publishedCases';
 import type { CaseLaw } from '../types';
 import { APPEAL_LADDERS, APPEAL_RIGHTS } from '../data/appeals';
@@ -58,6 +61,7 @@ interface SearchRecord {
   subtitle: string;
   body: string;
   priority: number;
+  path?: string;
   item: any;
 }
 
@@ -90,58 +94,52 @@ const ICONS: Record<Exclude<SearchKind, 'all'>, React.ElementType> = {
   areas: BookOpen,
 };
 
-const normalise = (value: string) => value.toLowerCase();
+const caseRecord = (item: CaseLaw): SearchRecord => ({
+  id: item.id,
+  kind: 'cases' as const,
+  title: item.title,
+  subtitle: `${item.citation} · ${item.court}`,
+  path: `/case-law/case/${item.id}`,
+  body: [
+    item.subject,
+    item.areaOfLaw,
+    ...(item.catchwords ?? []),
+    ...(item.authoritiesCited ?? []),
+    ...(item.statutesConsidered ?? []),
+    item.factsSummary,
+    item.decisionSummary,
+    ...item.keyPrinciples,
+    ...item.ratioDecidendi,
+  ].join(' '),
+  priority: item.court === 'Supreme Court of Nigeria' ? 10 : 7,
+  item,
+});
 
-const scoreRecord = (record: SearchRecord, query: string): number => {
-  if (!query) return record.priority;
-  const terms = query.split(/\s+/).filter(Boolean);
-  const title = normalise(record.title);
-  const subtitle = normalise(record.subtitle);
-  const body = normalise(record.body);
-
-  const termScore = terms.reduce((score, term) => {
-    if (title.includes(term)) return score + 14;
-    if (subtitle.includes(term)) return score + 7;
-    if (body.includes(term)) return score + 3;
-    return score;
-  }, 0);
-
-  return termScore + record.priority;
-};
-
-const buildSearchIndex = (publishedCases: CaseLaw[]): SearchRecord[] => [
-  ...[...LANDMARK_CASES, ...publishedCases].map((item) => ({
-    id: item.id,
-    kind: 'cases' as const,
-    title: item.title,
-    subtitle: `${item.citation} · ${item.court} · ${item.year}`,
-    body: [
-      item.subject,
-      item.areaOfLaw,
-      item.factsSummary,
-      item.decisionSummary,
-      ...item.keyPrinciples,
-      ...item.ratioDecidendi,
-    ].join(' '),
-    priority: item.court === 'Supreme Court of Nigeria' ? 10 : 7,
-    item,
+const sectionedLaws = new Map(NIGERIAN_LAWS_DATA.map(law => [law.id, law]));
+const linkedLawIds = new Set(FEDERAL_LAWS.map(law => law.fullTextId || law.id));
+const buildResourceIndex = (): SearchRecord[] => [
+  ...FEDERAL_LAWS.map(law => ({
+    id: law.id, kind: 'laws' as const, title: law.title, subtitle: `${law.citation} · ${law.category}`,
+    body: [law.description, law.shortTitle, ...(sectionedLaws.get(law.fullTextId || law.id)?.sections ?? []).map(s => `${s.heading} ${s.content}`)].join(' '),
+    priority: 8, path: `/nigerian-laws/federation/${law.id}`, item: law,
   })),
-  ...NIGERIAN_LAWS_DATA.map((item) => ({
-    id: item.id,
-    kind: 'laws' as const,
-    title: item.title,
-    subtitle: `${item.citation} · ${item.category}`,
-    body: [item.description, item.shortTitle, item.state ?? '', ...item.sections.map((s) => `${s.heading} ${s.content}`)].join(' '),
-    priority: 8,
-    item,
+  ...NIGERIAN_LAWS_DATA.filter(law => !linkedLawIds.has(law.id)).map(law => ({
+    id: law.id, kind: 'laws' as const, title: law.title, subtitle: law.citation,
+    body: [law.shortTitle, law.description, ...law.sections.map(s => `${s.heading} ${s.content}`)].join(' '),
+    priority: 8, item: { ...law, content: law.sections.map(s => `${s.heading}\n${s.content}`).join('\n\n') },
   })),
+  ...STATE_LAW_BOOKS.flatMap(book => book.laws.map(law => ({
+    id: `${book.slug}-${law.id}`, kind: 'laws' as const, title: law.title, subtitle: book.citation,
+    body: [law.subject, law.description, ...law.keyProvisions.map(p => `${p.heading} ${p.content}`)].join(' '),
+    priority: 6, item: { ...law, content: [law.description, ...law.keyProvisions.map(p => `${p.heading}\n${p.content}`)].join('\n\n') },
+  }))),
   ...COURT_RULE_BOOKS.flatMap((book) =>
     book.orders.flatMap((order) =>
       order.rules.map((rule) => ({
         id: `${book.id}-${order.orderNumber}-${rule.ruleNumber}`,
         kind: 'rules' as const,
         title: `${book.courtName}: Order ${order.orderNumber} Rule ${rule.ruleNumber}`,
-        subtitle: `${order.title} · ${order.processArea}`,
+        subtitle: `${rule.title} · ${order.title}`,
         body: `${rule.title} ${rule.content} ${book.summary}`,
         priority: 8,
         item: {
@@ -237,6 +235,7 @@ const buildSearchIndex = (publishedCases: CaseLaw[]): SearchRecord[] => [
   ...AREAS_OF_LAW.map((item) => ({
     id: item.id,
     kind: 'areas' as const,
+    path: `/areas-of-law/${item.id}`,
     title: item.title,
     subtitle: `${item.draftCount}+ drafts · ${item.caseCount}+ cases`,
     body: `${item.description} ${item.popularTopics.join(' ')} ${item.applicableStatutes.join(' ')} ${item.principlesOfLaw.join(' ')}`,
@@ -245,194 +244,143 @@ const buildSearchIndex = (publishedCases: CaseLaw[]): SearchRecord[] => [
   })),
 ];
 
-export const UniversalSearchModal: React.FC<UniversalSearchModalProps> = ({
-  isOpen,
-  initialQuery = '',
-  onClose,
-  onSelectItem,
-}) => {
-  const [query, setQuery] = useState('');
-  const [filterType, setFilterType] = useState<SearchKind>('all');
+// Keep display text separate from normalized search fields. Static resources
+// are indexed once when the lazy search module is first opened.
+const prepare = (record: SearchRecord) => ({
+  record,
+  title: ' ' + normalizeCaseSearchText(record.title) + ' ',
+  subtitle: ' ' + normalizeCaseSearchText(record.subtitle) + ' ',
+  body: ' ' + normalizeCaseSearchText(record.body) + ' ',
+});
+const staticIndex = [...LANDMARK_CASES.map(caseRecord), ...buildResourceIndex()].map(prepare);
+const stopWords = new Set(['a', 'an', 'and', 'for', 'in', 'of', 'on', 'the', 'to', 'v']);
+const PAGE_SIZE = 24;
 
-  useEffect(() => {
-    if (isOpen) {
-      setQuery(initialQuery);
-      setFilterType('all');
-    }
-  }, [initialQuery, isOpen]);
+function relevance(entry: ReturnType<typeof prepare>, phrase: string, terms: string[]) {
+  const { title, subtitle, body, record } = entry;
+  let score = record.priority;
+  for (const term of terms) {
+    const numberedReference = /^(?:order|rule|section) \d+[a-z]?$/.test(term);
+    const word = numberedReference || /^\d+$/.test(term) ? ` ${term} ` : ` ${term}`;
+    if (record.kind === 'rules' && /^(order|rule) /.test(term) && !title.includes(word)) return 0;
+    if (title.includes(word)) score += 18;
+    else if (subtitle.includes(word)) score += 10;
+    else if (body.includes(word)) score += 2;
+    else return 0;
+  }
+  if (title.trim() === phrase) return score + 200;
+  if (title.includes(` ${phrase} `)) return score + 80;
+  if (subtitle.includes(` ${phrase} `)) return score + 50;
+  return score;
+}
+
+export const UniversalSearchModal: React.FC<UniversalSearchModalProps> = ({
+  isOpen, initialQuery = '', onClose, onSelectItem,
+}) => {
+  const navigate = useNavigate();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const [query, setQuery] = useState(initialQuery);
+  const [filterType, setFilterType] = useState<SearchKind>('all');
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const { cases: publishedCases } = usePublishedCases();
+  const index = useMemo(() => [...staticIndex, ...publishedCases.map(caseRecord).map(prepare)], [publishedCases]);
+  const needle = normalizeCaseSearchText(query);
+  const matches = useMemo(() => {
+    if (!needle) return index;
+    const words = needle.match(/\b(?:order|rule|section) \d+[a-z]?\b|\S+/g) ?? [];
+    const keywords = words.filter(term => !stopWords.has(term));
+    const terms = [...new Set(keywords.length ? keywords : words)];
+    return index.map(entry => ({ entry, score: relevance(entry, needle, terms) }))
+      .filter(hit => hit.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .map(hit => hit.entry);
+  }, [index, needle]);
+  const counts = useMemo(() => {
+    const totals: Partial<Record<SearchKind, number>> = { all: matches.length };
+    for (const { record } of matches) totals[record.kind] = (totals[record.kind] ?? 0) + 1;
+    return totals;
+  }, [matches]);
+  const results = useMemo(() => filterType === 'all' ? matches : matches.filter(hit => hit.record.kind === filterType), [filterType, matches]);
 
   useEffect(() => {
     if (!isOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
+    const element = dialog.current;
+    element?.showModal();
+    element?.querySelector('input')?.focus({ preventScroll: true });
+    const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    document.addEventListener('keydown', closeOnEscape);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener('keydown', closeOnEscape);
-    };
-  }, [isOpen, onClose]);
-
-  const { cases: publishedCases } = usePublishedCases();
-  const index = useMemo(() => buildSearchIndex(publishedCases), [publishedCases]);
-  const needle = query.trim().toLowerCase();
-
-  const results = useMemo(() => {
-    return index
-      .filter((record) => filterType === 'all' || record.kind === filterType)
-      .map((record) => ({ record, score: scoreRecord(record, needle) }))
-      .filter(({ score }) => !needle || score > 0)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 36);
-  }, [filterType, index, needle]);
-
-  const counts = useMemo(
-    () =>
-      FILTERS.reduce<Record<string, number>>((acc, filter) => {
-        acc[filter.id] =
-          filter.id === 'all' ? index.length : index.filter((record) => record.kind === filter.id).length;
-        return acc;
-      }, {}),
-    [index],
-  );
-
+    return () => { element?.close(); document.body.style.overflow = overflow; };
+  }, [isOpen]);
+  function resetList() {
+    setLimit(PAGE_SIZE);
+    if (list.current) list.current.scrollTop = 0;
+  }
+  function openResult(record: SearchRecord) {
+    onClose();
+    if (record.path) navigate(record.path);
+    else onSelectItem(record.item);
+  }
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-[#181411]/84 px-3 pt-4 backdrop-blur-md sm:px-4 sm:pt-10">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Universal legal search"
-        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-5xl flex-col overflow-hidden rounded-[1.35rem] border border-amber-200 bg-[#fffdf6] text-neutral-900 shadow-[0_32px_90px_-44px_rgba(0,0,0,0.72)] sm:max-h-[90dvh] sm:rounded-[1.8rem]"
-      >
-        <div className="flex items-center gap-3 border-b border-amber-200 bg-white px-3 py-3 sm:px-5 sm:py-4">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-800">
-            <Search className="h-5 w-5" />
-          </span>
-          <input
-            type="text"
-            autoFocus
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search all LAWPEX resources: cases, statutes, rules, affidavits, videos, articles..."
-            aria-label="Search all LAWPEX resources"
-            className="min-w-0 w-full bg-transparent text-sm font-bold text-neutral-950 placeholder:text-neutral-500 focus:outline-none sm:text-base"
-          />
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close search"
-            className="lawpex-focus-ring rounded-2xl bg-amber-50 p-2.5 text-neutral-700 hover:bg-amber-100 hover:text-neutral-950"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <div
-          role="group"
-          aria-label="Filter search results"
-          className="lawpex-scrollbar-hide flex min-h-[68px] shrink-0 snap-x snap-proximity items-center gap-2 overflow-x-auto overscroll-x-contain border-b border-amber-200 bg-[#fff8df] px-3 py-3 text-xs shadow-[inset_0_-1px_0_rgba(180,126,18,0.12)] sm:flex-wrap sm:overflow-x-visible sm:px-5"
-        >
-          {FILTERS.map((filter) => (
-            <button
-              type="button"
-              key={filter.id}
-              onClick={() => setFilterType(filter.id)}
-              aria-pressed={filterType === filter.id}
-              className={`lawpex-focus-ring min-h-11 shrink-0 snap-start rounded-full px-4 py-2 font-black transition active:scale-[0.98] ${
-                filterType === filter.id
-                  ? 'bg-[#181411] text-yellow-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
-                  : 'border border-amber-300 bg-white text-neutral-700 hover:border-amber-500 hover:text-neutral-950'
-              }`}
-            >
-              {filter.label} <span className={filterType === filter.id ? 'text-yellow-300' : 'text-amber-700'}>{counts[filter.id]}</span>
+    <dialog ref={dialog} role="dialog" aria-modal="true" aria-label="Universal legal search"
+      onCancel={onClose} onClick={event => { if (event.target === dialog.current) onClose(); }}
+      className="fixed inset-0 m-auto h-dvh max-h-dvh w-full max-w-none bg-white p-0 text-stone-950 backdrop:bg-stone-950/55 sm:h-[min(45rem,88dvh)] sm:w-[min(52rem,94vw)] sm:rounded-2xl sm:shadow-xl">
+      <div className="flex h-full flex-col">
+        <header className="shrink-0 px-4 pt-3 sm:px-6 sm:pt-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-bold tracking-tight">Search the library</h2>
+            <button type="button" onClick={onClose} aria-label="Close search" className="lawpex-focus-ring grid size-11 place-items-center rounded-full hover:bg-stone-100"><X className="size-5" /></button>
+          </div>
+          <div className="mt-2 flex min-h-12 items-center gap-3 rounded-xl bg-stone-100 px-3 focus-within:ring-2 focus-within:ring-amber-500">
+            <Search aria-hidden="true" className="size-5 shrink-0 text-stone-600" />
+            <input type="text" inputMode="search" aria-label="Search all LAWPEX resources" placeholder="Case, citation, law or keyword"
+              value={query} onChange={event => { setQuery(event.target.value); resetList(); }}
+              onKeyDown={event => {
+                if (event.nativeEvent.isComposing || !results.length) return;
+                if (event.key === 'Enter') openResult(results[0].record);
+                if (event.key === 'ArrowDown') { event.preventDefault(); list.current?.querySelector<HTMLButtonElement>('[data-search-result]')?.focus(); }
+              }}
+              className="h-12 min-w-0 flex-1 bg-transparent text-base outline-none" />
+            {query && <button aria-label="Clear query" onClick={() => { setQuery(''); resetList(); dialog.current?.querySelector('input')?.focus(); }}
+              className="lawpex-focus-ring grid size-11 place-items-center rounded-full"><X className="size-4" /></button>}
+          </div>
+        </header>
+        <div role="group" aria-label="Filter search results" className="lawpex-scrollbar-hide mt-2 flex shrink-0 gap-1 overflow-x-auto border-b border-stone-200 px-4 sm:flex-wrap sm:px-6">
+          {FILTERS.map(filter => (
+            <button key={filter.id} aria-pressed={filterType === filter.id} onClick={() => { setFilterType(filter.id); resetList(); }}
+              className="lawpex-focus-ring min-h-11 shrink-0 border-b-2 border-transparent px-2 text-[0.85rem] font-medium text-stone-600 aria-pressed:border-amber-500 aria-pressed:text-stone-950">
+              {filter.label} <span className="tabular-nums text-stone-500">{counts[filter.id] ?? 0}</span>
             </button>
           ))}
         </div>
-
-        <div className="grid min-h-0 flex-1 grid-cols-1 bg-white lg:grid-cols-[0.66fr_1.34fr]">
-          <aside className="hidden border-r border-amber-200 bg-[#fffdf6] p-5 lg:block">
-            <p className="lawpex-kicker">Search intelligence</p>
-            <h2 className="mt-2 text-xl font-black tracking-tight text-neutral-950">
-              Faceted, ranked, cross-module.
-            </h2>
-            <p className="mt-3 text-xs leading-6 text-neutral-700">
-              Results are weighted toward court hierarchy, direct title matches and PRD-critical
-              research assets. The same entry point covers every module listed in the PRD.
-            </p>
-            <div className="mt-5 space-y-2 text-xs text-neutral-700">
-              {['Court hierarchy', 'Recency and title match', 'Full text and principles', 'Draft and export utility'].map((item) => (
-                <div key={item} className="rounded-xl border border-amber-200 bg-white p-3 font-bold shadow-sm">
-                  {item}
-                </div>
-              ))}
-            </div>
-          </aside>
-
-          <div className="min-h-0 overflow-y-auto overscroll-contain bg-white p-2.5 sm:p-4">
-            <div className="mb-2.5 flex items-center justify-between gap-3 border-b border-neutral-200 px-1 pb-2.5 sm:mb-3 sm:pb-3">
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.14em] text-amber-800">
-                  {needle ? 'Best matches' : 'Browse the library'}
-                </p>
-                <p className="mt-0.5 text-sm font-bold text-neutral-950">
-                  {filterType === 'all' ? 'All resources' : FILTERS.find((filter) => filter.id === filterType)?.label}
-                </p>
-              </div>
-              <p role="status" className="shrink-0 text-xs font-semibold tabular-nums text-neutral-600">
-                {results.length} {results.length === 1 ? 'result' : 'results'}
-              </p>
-            </div>
-            {results.length === 0 ? (
-              <div className="rounded-2xl border border-amber-200 bg-white p-8 text-center">
-                <h3 className="text-lg font-black text-neutral-950">No matching authority found</h3>
-                <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-neutral-600">
-                  Try a citation, party name, statute section, court rule, practice area or draft title.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {results.map(({ record }) => {
-                  const Icon = ICONS[record.kind];
-                  return (
-                    <button
-                      type="button"
-                      key={`${record.kind}-${record.id}`}
-                      data-search-result
-                      onClick={() => {
-                        onSelectItem(record.item);
-                        onClose();
-                      }}
-                      className="group grid w-full grid-cols-[2.5rem_minmax(0,1fr)_1rem] items-start gap-3 rounded-xl border border-amber-200 bg-white p-3 text-left shadow-[0_18px_45px_-38px_rgba(120,82,20,0.46)] transition-colors hover:border-amber-500 hover:bg-[#fffaf0] sm:grid-cols-[2.75rem_minmax(0,1fr)_1rem] sm:rounded-2xl sm:p-4"
-                    >
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800 ring-1 ring-amber-200 sm:h-11 sm:w-11 sm:rounded-2xl">
-                        <Icon className="h-5 w-5" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex min-h-5 flex-wrap items-center gap-2">
-                          <span className="text-[10px] font-black uppercase tracking-[0.14em] text-amber-800">
-                            {record.kind}
-                          </span>
-                        </span>
-                        <span className="mt-1 block break-words text-sm font-black leading-5 text-neutral-950 sm:text-base sm:leading-6">
-                          {record.title}
-                        </span>
-                        <span data-search-subtitle className="mt-1 block break-words text-xs font-medium leading-5 text-neutral-600 sm:text-sm">
-                          {record.subtitle}
-                        </span>
-                      </span>
-                      <ArrowRight className="mt-3 h-4 w-4 shrink-0 text-amber-700 transition group-hover:translate-x-0.5 sm:opacity-0 sm:group-hover:opacity-100" />
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+        <div ref={list} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 sm:px-6">
+          <p role="status" className="py-3 text-sm text-stone-600">
+            {results.length.toLocaleString()} {results.length === 1 ? 'result' : 'results'}
+          </p>
+          {results.length === 0 && <div className="py-6"><h3 className="font-semibold">No matches</h3><p className="mt-1 text-sm text-stone-600">Try a shorter query or choose another category.</p></div>}
+          <ul className="divide-y divide-stone-200">
+            {results.slice(0, limit).map(({ record }) => {
+              const Icon = ICONS[record.kind];
+              return (
+                <li key={`${record.kind}-${record.id}`}>
+                  <button data-search-result onClick={() => openResult(record)}
+                    className="lawpex-focus-ring group flex w-full items-start gap-3 rounded-sm py-3 text-left hover:bg-stone-50">
+                    <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-stone-600" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words font-semibold leading-snug group-hover:underline">{record.title}</span>
+                      <span data-search-subtitle className="mt-1 block break-words text-[0.85rem] leading-snug text-stone-600">{record.subtitle}</span>
+                    </span>
+                    <ArrowRight aria-hidden="true" className="mt-1 size-4 shrink-0 text-stone-500" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {limit < results.length && <button onClick={() => setLimit(limit + PAGE_SIZE)} className="lawpex-focus-ring mt-3 min-h-11 rounded-lg bg-stone-100 px-4 text-sm font-semibold">Show more results</button>}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 };

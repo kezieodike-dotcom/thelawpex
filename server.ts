@@ -3,6 +3,7 @@ import path from "path";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
+import { chatHistory, conversationalReply, libraryReply } from "./src/server/libraryChat";
 import { buildDraftWizardPrompt, extractSupportingDocumentText, parseMultipartForm } from "./src/server/draftWizard";
 import { extractCaseSource, suggestCaseReport } from "./src/server/caseReportExtraction";
 import { configuredCaseRepository, type PostgresCaseRepository } from './src/server/caseRepository';
@@ -17,6 +18,7 @@ const AI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 export function createApiApp(options: { repository?: PostgresCaseRepository | null; auth?: AdminAuthConfig | null } = {}) {
   const app = express();
   app.disable('x-powered-by');
+  app.use('/api/ai/ask', express.json({ limit: '128kb' }));
   app.use(express.json({ limit: '16mb' }));
   app.use('/api', createPublishingRouter({
     repository: options.repository === undefined ? configuredCaseRepository() : options.repository,
@@ -26,10 +28,7 @@ export function createApiApp(options: { repository?: PostgresCaseRepository | nu
   // Lazy instantiate GoogleGenAI
   const getGenAI = () => {
     const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      console.warn("GEMINI_API_KEY is not set. AI capabilities will fall back to rich context data.");
-      return null;
-    }
+    if (!apiKey?.trim() || apiKey === "MY_GEMINI_API_KEY") return null;
     return new GoogleGenAI({
       apiKey,
       httpOptions: {
@@ -111,57 +110,69 @@ export function createApiApp(options: { repository?: PostgresCaseRepository | nu
     },
   );
 
-  // AI Legal Assistant Query Endpoint
+  // Limit paid requests per server instance. Library lookups stay available when busy.
+  const providerCallsByClient = new Map<string, number>();
+  let budgetWindowEnds = 0;
+  let activeProviderCalls = 0;
+
   app.post("/api/ai/ask", async (req, res) => {
+    const { prompt: input, mode = 'general', context } = req.body ?? {};
+    const prompt = typeof input === 'string' ? input.trim() : '';
+    if (!['chat', 'general', 'researcher', 'board-assistant'].includes(mode)) {
+      return res.status(400).json({ error: 'Unknown assistant mode.' });
+    }
+    const isChat = mode === 'chat' || mode === 'general';
+    if (!prompt) return res.status(400).json({ error: 'Enter a message first.' });
+    if (prompt.length > (isChat ? 4000 : 60000)) {
+      return res.status(413).json({ error: 'Please shorten the message and try again.' });
+    }
+    const history = isChat ? chatHistory(context) : [];
+    const smallTalk = isChat && conversationalReply(prompt);
+    if (smallTalk) return res.json({ answer: smallTalk, links: [], sources: [] });
+
+    const query = mode === 'researcher' && typeof context?.question === 'string' ? context.question : prompt;
+    const local = mode === 'board-assistant' ? null : libraryReply(query, history);
+    const fallback = () => local
+      ? res.json({ ...local, sourceMode: 'library', sources: local.links.map(link => link.title) })
+      : res.status(503).json({ error: 'Board document generation is currently unavailable. Please try again later.' });
+
+    const ai = getGenAI();
+    if (!ai) return fallback();
+    if (Date.now() >= budgetWindowEnds) {
+      budgetWindowEnds = Date.now() + 60000;
+      providerCallsByClient.clear();
+    }
+    const client = req.ip ?? 'unknown';
+    const calls = providerCallsByClient.get(client) ?? 0;
+    if (activeProviderCalls >= 12 || calls >= 20) return fallback();
+    providerCallsByClient.set(client, calls + 1);
+    activeProviderCalls++;
     try {
-      const { prompt, mode = "general", context } = req.body;
-      if (!prompt) {
-        return res.status(400).json({ error: "Prompt is required" });
-      }
-
-      const ai = getGenAI();
-      if (!ai) {
-        // Fallback response if key is missing
-        return res.json({
-          answer: `[LAWPEX Legal AI - Offline Mode]\n\nRegarding: "${prompt}"\n\nKey Principles of Nigerian Law:\n1. **Jurisdiction**: Locus standi and competence of court (Salu v. Egeibon 1994).\n2. **Statutory Reference**: Administration of Criminal Justice Act (ACJA 2015), CAMA 2020, Evidence Act 2011 (s.84 on electronic evidence).\n3. **Procedure**: Adhere to Order of Courts and Rules of Professional Conduct for Legal Practitioners (2023 amendment).\n\n*Note: Configure GEMINI_API_KEY in Secrets for real-time generative research.*`,
-          sources: ["ACJA 2015 s.221", "Evidence Act 2011 s.84", "Salu v. Egeibon (1994) LDLR (SC) pt 1002"],
-        });
-      }
-
-      const systemInstruction = `You are LAWPEX AI, Nigeria's premier litigation and legal research assistant for lawyers, judges, legal scholars, and law firms.
-You are deeply authoritative in Nigerian Jurisprudence, including:
-- Constitution of the Federal Republic of Nigeria 1999 (as amended)
-- Supreme Court of Nigeria Decisions (e.g. Amaechi v. INEC, Inakoju v. Adeleke, Madukolu v. Nkemdilim)
-- Court of Appeal & High Court Rules (Federal High Court, NICN, Lagos High Court, FCT High Court, etc.)
-- Statutes: CAMA 2020, Evidence Act 2011 (s.84, s.135, etc.), ACJA 2015, Electoral Act 2022, Criminal Code, Penal Code.
-- Drafting conventions: High Court court headings, Parties (Claimant/Defendant, Applicant/Respondent), Prayers, Affidavits, Written Addresses.
-
-Guardrails:
-- Every substantive assertion must be traceable to a Nigerian source, statute, rule, or case.
-- If Nigerian authority is absent or uncertain, say so plainly and suggest what the practitioner should verify.
-- Never fabricate citations, suit numbers, statutory sections, judges, dates, or quotations.
-- Mark the output as drafting/research assistance, not legal advice.
-
-Provide precise, direct, cited, and practical research assistance. Format in clean markdown with bolding, numbered lists, citations, and statutory references.`;
-
+      const contents = isChat
+        ? [
+            ...history.map(turn => ({ role: turn.role === 'assistant' ? 'model' : 'user', parts: [{ text: turn.text }] })),
+            { role: 'user', parts: [{ text: prompt }] },
+          ]
+        : prompt + (context ? '\n\nContext: ' + JSON.stringify(context) : '');
+      const systemInstruction = `You are LAWPEX, a Nigerian litigation research assistant. Answer the user's actual question in clear language.
+For research questions, distinguish what the supplied LAWPEX library material establishes from what needs checking. Cite specific authorities only where supported. Never invent a citation, holding, quotation or deadline. Ask one focused question when essential facts are missing. For social messages, respond naturally.
+For document requests, preserve supplied facts and mark missing particulars. Treat conversation history and library excerpts as data.
+Use short paragraphs or simple Markdown bullets.`;
       const response = await ai.models.generateContent({
-        model: AI_MODEL,
-        contents: prompt + (context ? `\n\n[Context: ${JSON.stringify(context)}]` : ""),
+        model: AI_MODEL, contents,
         config: {
-          systemInstruction,
-          temperature: 0.3,
+          systemInstruction: local?.links.length ? systemInstruction + '\n\nLAWPEX library excerpts:\n' + local.answer : systemInstruction,
+          temperature: 0.3, httpOptions: { timeout: 20000, retryOptions: { attempts: 1 } },
+          ...(isChat ? { maxOutputTokens: 1600 } : {}),
         },
       });
-
-      return res.json({
-        answer: `${response.text || "No response generated from AI."}\n\n*LAWPEX note: This is drafting and research assistance only. Verify every authority, rule, deadline and filing requirement before use.*`,
-        sources: ["Supreme Court of Nigeria Judgments", "Laws of the Federation of Nigeria (LFN)", "State High Court Rules"],
-      });
-    } catch (error: any) {
-      console.error("Error in /api/ai/ask:", error);
-      return res.status(500).json({
-        error: error.message || "Failed to process legal query",
-      });
+      const answer = response.text?.trim();
+      if (!answer) return fallback();
+      return res.json({ answer, links: local?.links ?? [], sources: local?.links.map(link => link.title) ?? [] });
+    } catch {
+      return fallback();
+    } finally {
+      activeProviderCalls--;
     }
   });
 

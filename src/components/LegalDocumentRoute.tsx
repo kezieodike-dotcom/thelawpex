@@ -3,7 +3,7 @@ import { Navigate } from 'react-router-dom';
 
 import { ConstitutionReader } from './ConstitutionReader';
 import { constitution1999Text } from '../data/constitution1999Text';
-import { FEDERAL_LAWS } from '../data/lawsLibrary';
+import { FEDERAL_LAWS, federalLawCitation } from '../data/lawsLibrary';
 import { ruleBookById } from '../data/courtRules';
 
 interface LegalDocumentRouteProps {
@@ -55,7 +55,7 @@ const LegalDocumentRoute: React.FC<LegalDocumentRouteProps> = ({ kind, documentI
 
   if (kind === 'constitution') {
     return (
-      <ConstitutionReader
+      <ConstitutionReader standalone
         documentText={documentText}
         documentPath="/documents/laws/constitution-1999-as-amended.pdf"
         pageCount={280}
@@ -74,10 +74,10 @@ const LegalDocumentRoute: React.FC<LegalDocumentRouteProps> = ({ kind, documentI
 
   if (law && documentText) {
     return (
-      <ConstitutionReader
+      <ConstitutionReader standalone
         documentText={documentText}
         title={law.title}
-        documentLabel={`${law.citation} · ${law.year} · Official source text`}
+        documentLabel={`${federalLawCitation(law)} · Official source text`}
         documentId={law.id}
         backPath="/nigerian-laws/federation"
         documentPath={law.documentPath}
@@ -89,7 +89,7 @@ const LegalDocumentRoute: React.FC<LegalDocumentRouteProps> = ({ kind, documentI
 
   if (book && documentText) {
     return (
-      <ConstitutionReader
+      <ConstitutionReader standalone
         documentText={documentText}
         title={book.edition}
         documentLabel={`${book.courtName}${book.year ? ` · ${book.year}` : ''} · Official source text`}

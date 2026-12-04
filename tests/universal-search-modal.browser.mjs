@@ -49,6 +49,25 @@ try {
   assert.equal(await firstResult.locator('[data-search-subtitle]').evaluate(element => getComputedStyle(element).whiteSpace), 'normal');
   await page.screenshot({ path: 'tmp/universal-search-modal/mobile.png' });
 
+  const query = dialog.getByRole('textbox', { name: 'Search all LAWPEX resources' });
+  await query.fill('zzzzunmatchedlawpex');
+  await dialog.getByText('No matches', { exact: true }).waitFor();
+  assert.equal(await dialog.locator('[data-search-result]').count(), 0);
+  assert.equal(await dialog.getByRole('status').innerText(), '0 results');
+
+  await query.fill('Order 3 Rule 2');
+  await filters.getByRole('button', { name: /^Rules / }).click();
+  const ruleTitles = await dialog.locator('[data-search-result]').allInnerTexts();
+  assert.ok(ruleTitles.length > 0);
+  assert.ok(ruleTitles.every(title => /Order 3 Rule 2\b/.test(title)));
+  await filters.getByRole('button', { name: /^All / }).click();
+
+  await query.fill('');
+  const firstBatch = await dialog.locator('[data-search-result]').count();
+  assert.ok(Number((await dialog.getByRole('status').innerText()).replace(/[^0-9]/g, '')) > firstBatch);
+  await dialog.getByRole('button', { name: 'Show more results' }).click();
+  assert.ok(await dialog.locator('[data-search-result]').count() > firstBatch);
+
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
 

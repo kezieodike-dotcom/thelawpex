@@ -77,10 +77,14 @@ export const LegalPageText: React.FC<{
   text: string;
   pageNumber: number;
   fontScale?: number;
+  renderLine?: (index: number, text: string) => React.ReactNode;
   anchorByPageLine?: Map<string, LegalAnchor>;
   sourceLayout?: SourceLegalPage;
-}> = ({ text, pageNumber, fontScale = 1, anchorByPageLine = EMPTY_ANCHORS, sourceLayout }) => {
+}> = ({ text, pageNumber, fontScale = 1, renderLine, anchorByPageLine = EMPTY_ANCHORS, sourceLayout }) => {
   const { lines, blocks, valid } = useMemo(() => buildBlocks(text, pageNumber, anchorByPageLine, sourceLayout), [text, pageNumber, anchorByPageLine, sourceLayout]);
+  const renderLines = (indices: number[]) => renderLine
+    ? indices.map((line, i) => <React.Fragment key={line}>{i > 0 && ' '}{renderLine(line, lines[line].trim())}</React.Fragment>)
+    : indices.map(line => lines[line].trim()).join(' ');
   const hasLeft = blocks.some(block => block.left.length);
   const hasRight = blocks.some(block => block.right.length);
   const columns = hasLeft && hasRight ? 'xl:grid-cols-[8rem_minmax(0,1fr)_8rem]' : hasLeft ? 'xl:grid-cols-[8rem_minmax(0,1fr)]' : hasRight ? 'xl:grid-cols-[minmax(0,1fr)_8rem]' : '';
@@ -89,11 +93,11 @@ export const LegalPageText: React.FC<{
       const content = block.indices.map(line => lines[line].trim()).join(' ');
       const anchor = anchorByPageLine.get(`${pageNumber}:${block.indices[0]}`);
       return <div key={`${pageNumber}-${index}`} data-source-block={index} className={`grid min-w-0 grid-cols-1 items-start gap-3 xl:gap-x-7 ${columns}`}>
-        {block.indices.length > 0 && <p data-legal-paragraph="" id={anchor?.id} className={`min-w-0 scroll-mt-28 ${hasLeft ? 'xl:col-start-2' : 'xl:col-start-1'} xl:row-start-1 ${block.heading ? 'pt-2 font-bold' : ''}`} style={!block.heading && valid ? { paddingLeft: /^\([a-z0-9]+\)/i.test(content) ? '1.25em' : undefined, textIndent: /^\([a-z0-9]+\)/i.test(content) ? '-0.75em' : '1.25em' } : undefined}>{content}</p>}
+        {block.indices.length > 0 && <p data-legal-paragraph="" id={anchor?.id} className={`min-w-0 scroll-mt-28 ${hasLeft ? 'xl:col-start-2' : 'xl:col-start-1'} xl:row-start-1 ${block.heading ? 'pt-2 font-bold' : ''}`} style={!block.heading && valid ? { paddingLeft: /^\([a-z0-9]+\)/i.test(content) ? '1.25em' : undefined, textIndent: /^\([a-z0-9]+\)/i.test(content) ? '-0.75em' : '1.25em' } : undefined}>{renderLines(block.indices)}</p>}
         {(['left', 'right'] as const).map(side => block[side].length ? <div key={side} className={`min-w-0 space-y-4 xl:row-start-1 ${side === 'left' ? 'xl:col-start-1' : hasLeft && hasRight ? 'xl:col-start-3' : 'xl:col-start-2'}`}>
           {block[side].map((note, noteIndex) => <aside key={noteIndex} data-source-note-side={side} aria-label={`Source ${side} margin note`} className="border-l-2 border-yellow-400 bg-yellow-50 px-3 py-2 text-[13px] font-normal leading-6 text-neutral-700 xl:border-neutral-200 xl:bg-transparent xl:py-0">
             <span className="mb-1 block font-sans text-[10px] font-semibold uppercase text-yellow-800 xl:hidden">Marginal note</span>
-            {note.map(line => lines[line].trim()).join(' ')}
+            {renderLines(note)}
           </aside>)}
         </div> : null)}
       </div>;

@@ -1,6 +1,5 @@
-import React from 'react';
-import { motion, useReducedMotion } from 'motion/react';
-import { BadgeCheck } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Pause, Play } from 'lucide-react';
 
 interface Testimonial {
   text: string;
@@ -66,113 +65,73 @@ const testimonials: Testimonial[] = [
   },
 ];
 
-const firstColumn = testimonials.slice(0, 3);
-const secondColumn = testimonials.slice(3, 6);
-const thirdColumn = testimonials.slice(6, 9);
+const READING_TIME_MS = 9000;
+const controlStyle = 'lawpex-focus-ring grid size-11 place-items-center rounded-full text-amber-300 hover:bg-white/10';
 
-const TestimonialsColumn: React.FC<{
-  className?: string;
-  testimonials: Testimonial[];
-  duration?: number;
-}> = ({ className, testimonials, duration = 16 }) => {
-  const shouldReduceMotion = useReducedMotion();
+export const TestimonialsSection: React.FC = () => {
+  const section = useRef<HTMLElement>(null);
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [visible, setVisible] = useState(false);
+  const [hovered, setHovered] = useState(false);
+
+  useEffect(() => {
+    let inView = false;
+    const updateVisibility = () => setVisible(inView && !document.hidden);
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting && entry.intersectionRatio >= 0.5;
+      updateVisibility();
+    }, { threshold: 0.5 });
+    if (section.current) observer.observe(section.current);
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const updateMotion = () => { if (media.matches) setPaused(true); };
+    media.addEventListener('change', updateMotion);
+    document.addEventListener('visibilitychange', updateVisibility);
+    return () => {
+      observer.disconnect();
+      media.removeEventListener('change', updateMotion);
+      document.removeEventListener('visibilitychange', updateVisibility);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (paused || hovered || !visible) return;
+    const timer = window.setTimeout(() => setIndex((index + 1) % testimonials.length), READING_TIME_MS);
+    return () => window.clearTimeout(timer);
+  }, [index, paused, hovered, visible]);
 
   return (
-  <div className={className}>
-    <motion.ul
-      animate={shouldReduceMotion ? undefined : { translateY: '-50%' }}
-      transition={shouldReduceMotion ? undefined : {
-          duration,
-          repeat: Infinity,
-          ease: 'linear',
-          repeatType: 'loop',
-        }}
-      className="m-0 flex list-none flex-col gap-5 bg-transparent p-0 pb-5"
-    >
-      {new Array(2).fill(0).map((_, setIndex) => (
-        <React.Fragment key={setIndex}>
-          {testimonials.map(({ text, initials, name, role }, index) => (
-            <motion.li
-              key={`${setIndex}-${name}-${index}`}
-              aria-hidden={setIndex === 1}
-              tabIndex={setIndex === 1 ? -1 : 0}
-              whileHover={{
-                scale: 1.025,
-                y: -8,
-                transition: { type: 'spring', stiffness: 360, damping: 22 },
-              }}
-              whileFocus={{
-                scale: 1.025,
-                y: -8,
-                transition: { type: 'spring', stiffness: 360, damping: 22 },
-              }}
-              className="lawpex-testimonial-card w-full max-w-sm cursor-default select-none rounded-lg border border-[#181411]/10 bg-white p-6 outline-none focus:ring-2 focus:ring-amber-300/60 sm:p-7"
-            >
-              <blockquote>
-                <div className="mb-5 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.16em] text-amber-700">
-                  <BadgeCheck className="h-3.5 w-3.5" />
-                  Verified user
-                </div>
-                <p className="m-0 text-sm leading-7 text-neutral-700">{text}</p>
-                <footer className="mt-6 flex items-center gap-3 border-t border-amber-100 pt-5">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#181411] text-xs font-black text-amber-300 ring-2 ring-amber-200">
-                    {initials}
-                  </span>
-                  <div>
-                    <cite className="block not-italic text-sm font-black tracking-tight text-neutral-950">
-                      {name}
-                    </cite>
-                    <span className="mt-0.5 block text-xs font-semibold leading-5 text-neutral-500">
-                      {role}
-                    </span>
-                  </div>
-                </footer>
-              </blockquote>
-            </motion.li>
+    <section ref={section} aria-labelledby="testimonials-heading" aria-roledescription="carousel"
+      onPointerEnter={event => { if (event.pointerType === 'mouse') setHovered(true); }}
+      onPointerLeave={() => setHovered(false)}
+      onFocusCapture={event => { if (event.target.matches(':focus-visible')) setPaused(true); }}
+      className="bg-[#181411] py-8 text-white sm:py-12">
+      <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:flex lg:items-start lg:gap-16 lg:px-12">
+        <div className="flex items-center justify-between gap-2 lg:w-1/3 lg:flex-col lg:items-start">
+          <h2 id="testimonials-heading" className="text-xl font-bold tracking-tight sm:text-2xl">What our users say</h2>
+          <div className="flex shrink-0 items-center">
+            <button type="button" className={controlStyle} aria-label={paused ? 'Play testimonials' : 'Pause testimonials'} onClick={() => setPaused(value => !value)}>
+              {paused ? <Play aria-hidden="true" size={17} /> : <Pause aria-hidden="true" size={17} />}
+            </button>
+            <button type="button" aria-label="Previous testimonial" className={controlStyle}
+              onClick={() => setIndex(i => (i + testimonials.length - 1) % testimonials.length)}><ArrowLeft aria-hidden="true" size={19} /></button>
+            <button type="button" aria-label="Next testimonial" className={controlStyle}
+              onClick={() => setIndex(i => (i + 1) % testimonials.length)}><ArrowRight aria-hidden="true" size={19} /></button>
+          </div>
+        </div>
+        <div className="mt-4 grid min-w-0 max-w-[64ch] flex-1 lg:mt-0" aria-live={paused || hovered ? 'polite' : 'off'}>
+          {testimonials.map((quote, i) => (
+            <figure key={quote.name} aria-hidden={i !== index}
+              className={`col-start-1 row-start-1 flex flex-col justify-between gap-5 motion-safe:transition-opacity motion-safe:duration-300 ${i === index ? 'opacity-100' : 'pointer-events-none select-none opacity-0'}`}>
+              <blockquote className="font-serif text-[1.2rem] leading-[1.42] text-[#fffdf6] sm:text-[1.5rem]">“{quote.text}”</blockquote>
+              <figcaption className="flex items-center gap-2.5">
+                <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-[#facc15] text-[0.75rem] font-bold text-[#181411]">{quote.initials}</span>
+                <span className="leading-tight"><strong className="block text-[0.88rem]">{quote.name}</strong><span className="text-[0.8rem] text-stone-300">{quote.role}</span></span>
+              </figcaption>
+            </figure>
           ))}
-        </React.Fragment>
-      ))}
-    </motion.ul>
-  </div>
+        </div>
+      </div>
+    </section>
   );
 };
-
-export const TestimonialsSection: React.FC = () => (
-  <section aria-labelledby="testimonials-heading" className="relative overflow-hidden bg-[#181411] py-16 text-white sm:py-20">
-    <motion.div
-      initial={{ opacity: 0, y: 42 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.16 }}
-      transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
-      className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"
-    >
-      <div className="mx-auto mb-12 max-w-2xl text-center">
-        <div className="inline-flex border-l-4 border-[#f7c915] px-3 py-1 text-[11px] font-bold uppercase text-[#f7c915]">
-          Testimonials
-        </div>
-        <h2
-          id="testimonials-heading"
-          className="mt-5 text-3xl font-bold leading-tight text-white sm:text-4xl md:text-5xl"
-        >
-          What our users say
-        </h2>
-        <p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-neutral-300 sm:text-base">
-          Nigerian lawyers, chambers and court-facing teams use LAWPEX to research faster, draft
-          cleaner and keep authorities close to the work.
-        </p>
-      </div>
-
-      <div
-        className="mx-auto flex max-h-[720px] justify-center gap-5 overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_10%,black_90%,transparent)]"
-        role="region"
-        aria-label="Scrolling LAWPEX user testimonials"
-      >
-        <TestimonialsColumn testimonials={firstColumn} duration={18} />
-        <TestimonialsColumn testimonials={secondColumn} className="hidden md:block" duration={22} />
-        <TestimonialsColumn testimonials={thirdColumn} className="hidden lg:block" duration={20} />
-      </div>
-    </motion.div>
-  </section>
-);
-
-export default TestimonialsSection;

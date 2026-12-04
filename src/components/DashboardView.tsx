@@ -1,43 +1,21 @@
-import React, { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
-  Bell,
-  Bookmark,
-  Bot,
-  Briefcase,
-  CalendarClock,
-  CheckCircle2,
-  ChevronRight,
-  Download,
-  FileText,
-  FolderOpen,
-  GraduationCap,
-  Search,
-  ShieldCheck,
-  Users,
-  Zap,
+  ArrowRight, Bell, Bookmark, BookOpen, ChevronRight, Download, FilePenLine,
+  FileText, FolderOpen, GraduationCap, House, LayoutGrid, Search, Users, Wallet,
 } from 'lucide-react';
-import { SubscriptionTier, UserRole } from '../types';
-import { NOTIFICATIONS, SUBSCRIPTION_USAGE } from '../data/platform';
+import { LegalDraft, SubscriptionTier, UserRole } from '../types';
+import { NOTIFICATIONS, SUBSCRIPTION_USAGE, USER_ROLE_OPTIONS } from '../data/platform';
+import './dashboard.css';
 
 interface DashboardViewProps {
+  displayName: string;
   userRole: UserRole;
   subscription: SubscriptionTier;
   barNumber: string;
-  setActiveTab: (tab: string) => void;
-  onOpenViewer: (item: any) => void;
+  onOpenSearch: (query?: string) => void;
+  onCustomizeDraft: (draft: LegalDraft) => void;
 }
-
-type DashboardTab =
-  | 'overview'
-  | 'searches'
-  | 'bookmarks'
-  | 'drafts'
-  | 'ai'
-  | 'downloads'
-  | 'subscription'
-  | 'notifications'
-  | 'certificates'
-  | 'team';
 
 const savedCases = [
   { id: 'case-007', title: 'Tunde Adava & Anor v. The State', citation: '(2002) LDLR-357 (C.A)', savedAt: '2026-07-22' },
@@ -73,262 +51,149 @@ const certificates = [
   { title: 'AI-Assisted Legal Research', status: 'Completed', issued: 'Certificate ready' },
 ];
 
-export const DashboardView: React.FC<DashboardViewProps> = ({
-  userRole,
-  subscription,
-  barNumber,
-  setActiveTab,
-  onOpenViewer,
-}) => {
-  const [activeSubTab, setActiveSubTab] = useState<DashboardTab>('overview');
+const sections = [
+  { id: 'overview', label: 'Overview', icon: House },
+  { id: 'bookmarks', label: 'Saved cases', icon: Bookmark },
+  { id: 'drafts', label: 'Saved drafts', icon: FileText },
+  { id: 'more', label: 'More', icon: LayoutGrid },
+  { id: 'searches', label: 'Recent searches', icon: Search },
+  { id: 'ai', label: 'Wizard drafts', icon: FilePenLine },
+  { id: 'downloads', label: 'Downloads', icon: Download },
+  { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'subscription', label: 'Account & plan', icon: Wallet },
+  { id: 'certificates', label: 'Certificates', icon: GraduationCap },
+  { id: 'team', label: 'Team folder', icon: Users },
+] as const;
+
+type Section = typeof sections[number]['id'];
+
+function Entry({ title, meta, onClick, to }: { title: string; meta: string; onClick?: () => void; to?: string }) {
+  const content = <>
+    <span><strong>{title}</strong><small>{meta}</small></span>
+    {(to || onClick) && <ChevronRight size={17} aria-hidden="true" />}
+  </>;
+  if (to) return <Link to={to} className="desk-entry lawpex-focus-ring">{content}</Link>;
+  if (onClick) return <button type="button" className="desk-entry lawpex-focus-ring" onClick={onClick}>{content}</button>;
+  return <div className="desk-entry">{content}</div>;
+}
+
+function sectionUrl(id: Section) {
+  return id === 'overview' ? '/dashboard' : `/dashboard?view=${id}`;
+}
+
+export function DashboardView({ displayName, userRole, subscription, barNumber, onOpenSearch, onCustomizeDraft }: DashboardViewProps) {
+  const [params] = useSearchParams();
+  const active = sections.find(item => item.id === params.get('view')) ?? sections[0];
+  const [draftError, setDraftError] = useState('');
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, [active.id]);
+  const now = new Date();
+  const hour = now.getHours();
+  const salutation = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const addressee = displayName || (userRole === 'lawyer' ? 'Counsel' : '');
+  const greeting = addressee ? `${salutation}, ${addressee}` : salutation;
+  const roleLabel = USER_ROLE_OPTIONS.find(item => item.id === userRole)?.label;
   const usage = SUBSCRIPTION_USAGE[subscription];
 
-  const tabs: { id: DashboardTab; label: string; icon: React.ElementType }[] = [
-    { id: 'overview', label: 'Overview', icon: Briefcase },
-    { id: 'searches', label: 'Recent Searches', icon: Search },
-    { id: 'bookmarks', label: 'Bookmarks', icon: Bookmark },
-    { id: 'drafts', label: 'Saved Drafts', icon: FileText },
-    { id: 'ai', label: 'Wizard Drafts', icon: Bot },
-    { id: 'downloads', label: 'Downloads', icon: Download },
-    { id: 'subscription', label: 'Subscription', icon: Zap },
-    { id: 'notifications', label: 'Notifications', icon: Bell },
-    { id: 'certificates', label: 'Certificates', icon: GraduationCap },
-    { id: 'team', label: 'Team Folder', icon: Users },
-  ];
+  async function openDraft(id: string) {
+    setDraftError('');
+    try {
+      const { LEGAL_DRAFTS_DATA } = await import('../data/legalData');
+      const draft = LEGAL_DRAFTS_DATA.find(item => item.id === id);
+      if (draft) onCustomizeDraft(draft);
+      else setDraftError('This draft is unavailable.');
+    } catch {
+      setDraftError('The draft could not load. Please try again.');
+    }
+  }
+
+  const caseRows = savedCases.map(item => <Entry key={item.id} title={item.title}
+    meta={`${item.citation} · Saved ${item.savedAt}`} to={`/case-law/case/${item.id}`} />);
+  const draftRows = savedDrafts.map(item => <Entry key={item.id} title={item.title}
+    meta={`${item.court} · ${item.suitNo} · ${item.updatedAt}`} onClick={() => openDraft(item.id)} />);
+  const searchRows = recentSearches.map(item => <Entry key={item.query} title={item.query}
+    meta={`${item.scope} · ${item.time}`} onClick={() => onOpenSearch(item.query)} />);
 
   return (
-    <div className="min-h-screen bg-[#f8f5ee] py-8 text-neutral-900">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <section className="lawpex-panel overflow-hidden rounded-3xl p-6 sm:p-8">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-start gap-4">
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[#181411] text-lg font-black text-amber-300">
-                SCN
-              </div>
+    <div className="desk">
+      <div className="desk-layout">
+        <nav className="desk-sidebar" aria-label="Dashboard sections">
+          <h2>Workspace</h2>
+          {sections.filter(item => item.id !== 'more').map(({ id, label, icon: Icon }) => (
+            <Link key={id} to={sectionUrl(id)} aria-current={active.id === id ? 'page' : undefined} className="lawpex-focus-ring">
+              <Icon size={18} aria-hidden="true" />{label}
+            </Link>
+          ))}
+        </nav>
+        <div className="desk-body" key={active.id}>
+          {active.id === 'overview' ? <>
+            <header className="desk-welcome">
               <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-2xl font-black tracking-tight text-neutral-950 sm:text-3xl">
-                    Barr. O. J. Ademola, SAN
-                  </h1>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-black uppercase text-emerald-800">
-                    <CheckCircle2 className="h-3 w-3" />
-                    Verified
-                  </span>
-                </div>
-                <p className="mt-2 text-xs leading-6 text-neutral-600">
-                  Role: <strong>{userRole.replace('_', ' ')}</strong> · Bar number:{' '}
-                  <strong className="font-mono text-amber-800">{barNumber || 'SCN/084251'}</strong> ·
-                  Chambers workspace active
-                </p>
+                <p>{now.toLocaleDateString('en-NG', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+                <h1>{greeting}</h1>
+                <button type="button" className="desk-primary lawpex-focus-ring" onClick={() => onOpenSearch()}><Search size={17} />Search the library</button>
               </div>
-            </div>
+              <img src="/illustrations/workspace-desk.svg" width="232" height="150" alt="" />
+            </header>
 
-            <div className="grid grid-cols-2 gap-2 rounded-2xl border border-amber-200 bg-white/70 p-3 text-xs sm:grid-cols-4">
-              <Usage label="Searches" value={usage.searches} />
-              <Usage label="AI" value={usage.ai} />
-              <Usage label="Downloads" value={usage.downloads} />
-              <Usage label="Seats" value={usage.seats} />
-            </div>
-          </div>
-
-          <div className="mt-7 flex gap-2 overflow-x-auto border-t border-amber-100 pt-4">
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveSubTab(tab.id)}
-                  className={`lawpex-focus-ring inline-flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-black ${
-                    activeSubTab === tab.id
-                      ? 'bg-[#181411] text-white'
-                      : 'border border-amber-200 bg-white/80 text-neutral-600 hover:border-amber-400 hover:text-neutral-950'
-                  }`}
-                >
-                  <Icon className="h-4 w-4" />
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        <section className="mt-8">
-          {activeSubTab === 'overview' && (
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.15fr_0.85fr]">
-              <Panel title="Matter command centre" subtitle="PRD workspace panels consolidated for daily litigation work.">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Metric icon={Bookmark} label="Saved cases" value={String(savedCases.length)} detail="Curated authority folders" />
-                  <Metric icon={FileText} label="Saved drafts" value={String(savedDrafts.length)} detail="Work-in-progress processes" />
-                  <Metric icon={Bot} label="Wizard drafts" value={String(draftSessions.length)} detail="Saved drafting sessions" />
-                  <Metric icon={Download} label="Downloads" value={String(downloads.length)} detail="Export audit trail" />
-                </div>
-              </Panel>
-
-              <Panel title="Next best actions" subtitle="One-click continuation paths from the dashboard.">
-                <div className="space-y-2">
-                  <Action label="Resume case-law research" onClick={() => setActiveSubTab('searches')} />
-                  <Action label="Open draft library" onClick={() => setActiveTab('drafts')} />
-                  <Action label="Launch Ai Draft Wizard" onClick={() => setActiveTab('ai-assistant')} />
-                  <Action label="Review subscription usage" onClick={() => setActiveSubTab('subscription')} />
-                </div>
-              </Panel>
-            </div>
-          )}
-
-          {activeSubTab === 'searches' && (
-            <ListPanel title="Recent Searches" subtitle="One-click resumption of prior research threads.">
-              {recentSearches.map((item) => (
-                <Row key={item.query} title={item.query} meta={`${item.scope} · ${item.time}`} onClick={() => setActiveTab('case-law')} />
-              ))}
-            </ListPanel>
-          )}
-
-          {activeSubTab === 'bookmarks' && (
-            <ListPanel title="Bookmarks" subtitle="Unified bookmarks across cases, rules, statutes, articles and videos.">
-              {savedCases.map((item) => (
-                <Row key={item.id} title={item.title} meta={`${item.citation} · Saved ${item.savedAt}`} onClick={() => onOpenViewer(item)} />
-              ))}
-            </ListPanel>
-          )}
-
-          {activeSubTab === 'drafts' && (
-            <ListPanel title="Saved Drafts" subtitle="Work-in-progress court processes and agreements.">
-              {savedDrafts.map((item) => (
-                <Row key={item.id} title={item.title} meta={`${item.court} · ${item.suitNo} · Updated ${item.updatedAt}`} onClick={() => setActiveTab('drafts')} />
-              ))}
-            </ListPanel>
-          )}
-
-          {activeSubTab === 'ai' && (
-            <ListPanel title="Saved Wizard Drafts" subtitle="Drafting sessions retained per user and exportable to Word.">
-              {draftSessions.map((item) => (
-                <Row key={item.query} title={item.query} meta={`${item.timestamp} · ${item.tokensUsed} tokens · ${item.status}`} onClick={() => setActiveTab('ai-assistant')} />
-              ))}
-            </ListPanel>
-          )}
-
-          {activeSubTab === 'downloads' && (
-            <ListPanel title="Download History" subtitle="Audit trail of every Word and PDF export.">
-              {downloads.map((item) => (
-                <Row key={`${item.title}-${item.date}`} title={item.title} meta={`${item.type} · ${item.matter} · ${item.date}`} onClick={() => undefined} />
-              ))}
-            </ListPanel>
-          )}
-
-          {activeSubTab === 'subscription' && (
-            <Panel title="Subscription Status" subtitle="Plan, renewal, seats, usage and upgrade path.">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <Metric icon={Zap} label="Current plan" value={subscription.toUpperCase()} detail="Active subscription" />
-                <Metric icon={CalendarClock} label="Renewal" value="31 Aug" detail="Auto-renewal ready" />
-                <Metric icon={Users} label="Seats" value={usage.seats} detail="Firm allocation" />
-                <Metric icon={ShieldCheck} label="Verification" value="Passed" detail="Counsel badge active" />
+            <section aria-labelledby="desk-library">
+              <h2 id="desk-library">Your library</h2>
+              <div className="desk-collections">
+                {[{ id: 'bookmarks', label: 'Saved cases', count: savedCases.length, art: 'case-reports' },
+                  { id: 'drafts', label: 'Saved drafts', count: savedDrafts.length, art: 'draft' }].map(item => (
+                  <Link key={item.id} to={`/dashboard?view=${item.id}`} className="desk-collection lawpex-focus-ring">
+                    <img src={`/illustrations/${item.art}.svg`} width="60" height="48" alt="" />
+                    <strong>{item.count}</strong><span>{item.label} <ArrowRight size={15} /></span>
+                  </Link>
+                ))}
               </div>
-              <button onClick={() => setActiveTab('pricing')} className="lawpex-focus-ring mt-5 rounded-xl bg-[#e6ad22] px-5 py-3 text-xs font-black text-[#181411]">
-                Manage plan
-              </button>
-            </Panel>
-          )}
+            </section>
 
-          {activeSubTab === 'notifications' && (
-            <ListPanel title="Notifications" subtitle="Digest, new judgments, new laws, court-rule updates and AI tips.">
-              {NOTIFICATIONS.map((item) => (
-                <Row key={item.title} title={item.title} meta={`${item.type} · ${item.cadence} · ${item.channel} · ${item.detail}`} onClick={() => undefined} />
-              ))}
-            </ListPanel>
-          )}
-
-          {activeSubTab === 'certificates' && (
-            <ListPanel title="Certificates" subtitle="Learning Centre credentials stored on the user profile.">
-              {certificates.map((item) => (
-                <Row key={item.title} title={item.title} meta={`${item.status} · ${item.issued}`} onClick={() => setActiveTab('learning')} />
-              ))}
-            </ListPanel>
-          )}
-
-          {activeSubTab === 'team' && (
-            <Panel title="Chambers Team Folder" subtitle="Shared folders, team collaboration, internal notes and firm-level analytics.">
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                <Metric icon={FolderOpen} label="Shared folders" value="8" detail="Matter workspaces" />
-                <Metric icon={Users} label="Assigned seats" value="7 / 10" detail="Associates onboarded" />
-                <Metric icon={FileText} label="Internal notes" value="42" detail="Chambers annotations" />
-              </div>
-              <button onClick={() => setActiveTab('pricing')} className="lawpex-focus-ring mt-5 rounded-xl bg-[#181411] px-5 py-3 text-xs font-black text-white">
-                Upgrade team capacity
-              </button>
-            </Panel>
-          )}
-        </section>
+            <div className="desk-columns">
+              <section><h2>Continue drafting</h2>{draftRows}
+                <Link className="desk-text-link lawpex-focus-ring" to="/ai-assistant" aria-label="Launch Ai Draft Wizard"><FilePenLine size={16} /> Start a new draft</Link>
+              </section>
+              <section><h2>Recent searches</h2>{searchRows}</section>
+            </div>
+          </> : <>
+            <header className="desk-section-head">
+              <Link to="/dashboard" className="lawpex-focus-ring">Workspace</Link>
+              <h1>{active.label}</h1>
+            </header>
+            {active.id === 'more' && <div>{sections.slice(4).map(({ id, label, icon: Icon }) => (
+              <Link className="desk-menu-row lawpex-focus-ring" key={id} to={sectionUrl(id)}><Icon size={19} />{label}<ChevronRight size={17} /></Link>
+            ))}</div>}
+            {active.id === 'bookmarks' && <>{caseRows}<Link to="/case-law" className="desk-text-link lawpex-focus-ring"><BookOpen size={16} />Browse case law</Link></>}
+            {active.id === 'drafts' && <>{draftRows}<Link to="/drafts" className="desk-text-link lawpex-focus-ring"><FolderOpen size={16} />Open draft library</Link></>}
+            {active.id === 'searches' && searchRows}
+            {active.id === 'ai' && draftSessions.map(item => <Entry key={item.query} title={item.query} meta={`${item.timestamp} · ${item.tokensUsed} tokens · ${item.status}`} to={`/ai-assistant?prompt=${encodeURIComponent(item.query)}`} />)}
+            {active.id === 'downloads' && downloads.map(item => <Entry key={item.title} title={item.title} meta={`${item.type} · ${item.matter} · ${item.date}`} />)}
+            {active.id === 'notifications' && NOTIFICATIONS.map(item => <Entry key={item.title} title={item.title} meta={`${item.type} · ${item.cadence} · ${item.channel}. ${item.detail}`} />)}
+            {active.id === 'certificates' && certificates.map(item => <Entry key={item.title} title={item.title} meta={`${item.status} · ${item.issued}`} to="/learning" />)}
+            {active.id === 'subscription' && <>
+              <dl className="desk-facts">
+                {displayName && <div><dt>Name</dt><dd>{displayName}</dd></div>}
+                <div><dt>Account type</dt><dd>{roleLabel}</dd></div>
+                {userRole === 'lawyer' && barNumber && <div><dt>Bar number</dt><dd>{barNumber}</dd></div>}
+                <div><dt>Plan</dt><dd className="capitalize">{subscription}</dd></div>
+                {Object.entries(usage).map(([label, value]) => <div key={label}><dt className="capitalize">{label === 'ai' ? 'AI' : label}</dt><dd>{value}</dd></div>)}
+              </dl>
+              <Link to="/pricing" className="desk-text-link lawpex-focus-ring">Manage plan <ArrowRight size={16} /></Link>
+            </>}
+            {active.id === 'team' && <>
+              <dl className="desk-facts"><div><dt>Shared folders</dt><dd>8</dd></div><div><dt>Assigned seats</dt><dd>7 / 10</dd></div><div><dt>Internal notes</dt><dd>42</dd></div></dl>
+              <Link to="/pricing" className="desk-text-link lawpex-focus-ring">Manage team capacity <ArrowRight size={16} /></Link>
+            </>}
+          </>}
+          {draftError && <p role="alert">{draftError}</p>}
+        </div>
       </div>
+      <nav className="desk-bottom" aria-label="Workspace navigation">
+        {sections.slice(0, 4).map(({ id, label, icon: Icon }) => (
+          <Link key={id} to={sectionUrl(id)} aria-current={(id === active.id || (id === 'more' && sections.slice(4).some(item => item.id === active.id))) ? 'location' : undefined} className="lawpex-focus-ring">
+            <Icon size={20} aria-hidden="true" />{label}
+          </Link>
+        ))}
+      </nav>
     </div>
   );
-};
-
-const Usage: React.FC<{ label: string; value: string }> = ({ label, value }) => (
-  <div>
-    <div className="font-black text-neutral-950">{value}</div>
-    <div className="mt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-neutral-500">{label}</div>
-  </div>
-);
-
-const Panel: React.FC<{ title: string; subtitle: string; children: React.ReactNode }> = ({
-  title,
-  subtitle,
-  children,
-}) => (
-  <div className="lawpex-card rounded-3xl p-6">
-    <div className="mb-5 border-b border-amber-100 pb-4">
-      <h2 className="text-xl font-black tracking-tight text-neutral-950">{title}</h2>
-      <p className="mt-1 text-xs leading-6 text-neutral-600">{subtitle}</p>
-    </div>
-    {children}
-  </div>
-);
-
-const ListPanel: React.FC<{ title: string; subtitle: string; children: React.ReactNode }> = ({
-  title,
-  subtitle,
-  children,
-}) => (
-  <Panel title={title} subtitle={subtitle}>
-    <div className="space-y-2">{children}</div>
-  </Panel>
-);
-
-const Metric: React.FC<{
-  icon: React.ElementType;
-  label: string;
-  value: string;
-  detail: string;
-}> = ({ icon: Icon, label, value, detail }) => (
-  <div className="rounded-2xl border border-amber-100 bg-white p-4">
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-xs font-bold text-neutral-600">{label}</span>
-      <Icon className="h-4 w-4 text-amber-700" />
-    </div>
-    <div className="mt-2 text-2xl font-black tracking-tight text-neutral-950">{value}</div>
-    <p className="mt-1 text-[11px] leading-5 text-neutral-500">{detail}</p>
-  </div>
-);
-
-const Row: React.FC<{ title: string; meta: string; onClick: () => void }> = ({ title, meta, onClick }) => (
-  <button
-    onClick={onClick}
-    className="group flex w-full items-center justify-between gap-4 rounded-2xl border border-amber-100 bg-white p-4 text-left hover:border-amber-400 hover:bg-amber-50"
-  >
-    <span>
-      <span className="block text-sm font-black text-neutral-950">{title}</span>
-      <span className="mt-1 block text-xs leading-5 text-neutral-500">{meta}</span>
-    </span>
-    <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400 group-hover:text-amber-700" />
-  </button>
-);
-
-const Action: React.FC<{ label: string; onClick: () => void }> = ({ label, onClick }) => (
-  <button
-    onClick={onClick}
-    className="lawpex-focus-ring flex w-full items-center justify-between rounded-2xl border border-amber-100 bg-white px-4 py-3 text-left text-sm font-black text-neutral-800 hover:border-amber-400 hover:bg-amber-50"
-  >
-    {label}
-    <ChevronRight className="h-4 w-4 text-amber-700" />
-  </button>
-);
+}

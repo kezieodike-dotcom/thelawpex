@@ -4,6 +4,7 @@ import {
   Navigate,
   Route,
   Routes,
+  matchPath,
   useLocation,
   useNavigate,
   useParams,
@@ -15,12 +16,12 @@ import { AssistantLauncher } from './components/AssistantLauncher';
 import { MobileScrollNavigator } from './components/MobileScrollNavigator';
 import { HOME_ROUTE, pathForTab, routeForPath, tabForPath } from './routes';
 import { UserRole, SubscriptionTier, LegalDraft } from './types';
-import type { AuthMode } from './components/AuthModal';
 import { adminSiteUrl } from './lib/adminLocation';
 
 // Keep route-specific data and UI out of the initial shell. In particular,
 // this prevents the case-law corpus and large law/rule text assets from being
 // parsed before the user opens the corresponding module.
+const AboutView = lazy(() => import('./components/AboutView'));
 const HomeView = lazy(() => import('./components/HomeView').then((module) => ({ default: module.HomeView })));
 const NotFoundView = lazy(() => import('./components/NotFoundView').then((module) => ({ default: module.NotFoundView })));
 const AuthPage = lazy(() => import('./components/AuthModal').then((module) => ({ default: module.AuthPage })));
@@ -237,6 +238,7 @@ export function AppShell() {
   const [userRole, setUserRole] = useState<UserRole>('lawyer');
   const [subscription, setSubscription] = useState<SubscriptionTier>('professional');
   const [barNumber, setBarNumber] = useState<string>('SCN/084251');
+  const [displayName, setDisplayName] = useState('');
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
 
   // Modals
@@ -247,6 +249,7 @@ export function AppShell() {
 
   const activeTab = tabForPath(pathname);
   const isAdminWorkspace = pathname === '/admin';
+  const isAuthPage = ['/sign-in', '/register', '/recover-access'].some(path => matchPath(path, pathname));
 
   usePageMeta(pathname);
   useScrollToTop(pathname);
@@ -281,11 +284,8 @@ export function AppShell() {
     },
     [openCase],
   );
-  const openAuthModal = useCallback((mode: AuthMode = 'login') => {
-    navigate(mode === 'register' ? '/register' : mode === 'forgot' ? '/recover-access' : '/sign-in');
-  }, [navigate]);
-
-  const handleLoginSuccess = (scBarNum: string, role: UserRole) => {
+  const handleLoginSuccess = (scBarNum: string, role: UserRole, name?: string) => {
+    setDisplayName(name ?? '');
     setBarNumber(scBarNum);
     setUserRole(role);
     setIsLoggedIn(true);
@@ -295,6 +295,7 @@ export function AppShell() {
 
   const handleLogout = () => {
     setIsLoggedIn(false);
+    setDisplayName('');
     setUserRole('lawyer');
     navigate(HOME_ROUTE.path);
   };
@@ -316,13 +317,12 @@ export function AppShell() {
       {/* Universal Top Navigation */}
       {!isAdminWorkspace && <Navbar
         activeTab={activeTab}
-        openAuthModal={openAuthModal}
         isLoggedIn={isLoggedIn}
         onLogout={handleLogout}
       />}
 
       {/* One URL per page */}
-      <main className="flex-1">
+      <main className={matchPath('/sign-in', pathname) ? 'grid flex-1 place-items-center' : 'flex-1'}>
         <Suspense fallback={<LegalDocumentFallback />}>
           <Routes>
           <Route
@@ -337,6 +337,7 @@ export function AppShell() {
             }
           />
 
+          <Route path="/about" element={<AboutView />} />
           <Route
             path="/sign-in"
             element={
@@ -374,11 +375,12 @@ export function AppShell() {
             path="/dashboard"
             element={
               <DashboardView
+                displayName={displayName}
                 userRole={userRole}
                 subscription={subscription}
                 barNumber={barNumber}
-                setActiveTab={setActiveTab}
-                onOpenViewer={openViewer}
+                onOpenSearch={openSearch}
+                onCustomizeDraft={setCustomizingDraft}
               />
             }
           />
@@ -458,7 +460,7 @@ export function AppShell() {
       </main>
 
       {/* Footer */}
-      {!isAdminWorkspace && <Footer />}
+      {!isAdminWorkspace && !isAuthPage && activeTab !== 'dashboard' && <Footer />}
 
       {/* Ai Draft Wizard launcher is redundant inside the wizard itself. */}
       {!isAdminWorkspace && activeTab !== 'ai-assistant' && <AssistantLauncher />}

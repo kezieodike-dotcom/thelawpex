@@ -2,19 +2,16 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
-test('case details use a vertical mobile rail while preserving the desktop sidebar', async () => {
+test('case sections share a sticky row above the reading column', async () => {
   const caseView = await readFile(
     new URL('../src/components/modules/CaseLawView.tsx', import.meta.url),
     'utf8',
   );
 
-  assert.match(caseView, /grid-cols-\[4\.75rem_minmax\(0,1fr\)\]/);
-  assert.match(caseView, /lawpex-case-mobile-rail/);
-  assert.match(caseView, /aria-label="Case sections"/);
-  assert.match(caseView, /mobileLabel=/);
-  assert.match(caseView, /aria-current=\{active \? 'page' : undefined\}/);
-  assert.match(caseView, /lg:grid-cols-\[18rem_minmax\(0,1fr\)\]/);
-  assert.doesNotMatch(caseView, /snap-x gap-2 overflow-x-auto/);
+  assert.match(caseView, /aria-label="Case sections" className="sticky top-16/);
+  assert.match(caseView, /aria-current=\{tab === id \? 'page' : undefined\}/);
+  assert.match(caseView, /<summary[^>]*>Case details<\/summary>/);
+  assert.doesNotMatch(caseView, /lawpex-case-mobile-rail/);
 });
 
 test('landing pages use the shared blur-free viewport reveal system only', async () => {
@@ -45,8 +42,9 @@ test('landing pages use the shared blur-free viewport reveal system only', async
     new URL('../src/components/modules/NigerianLawsView.tsx', import.meta.url),
     'utf8',
   );
-  assert.match(courtRules, /data-lawpex-reveal/);
-  assert.match(courtRules, /lawpex-no-reveal w-10 h-10/);
-  assert.match(laws, /data-lawpex-reveal/);
-  assert.match(laws, /lawpex-no-reveal w-10 h-10/);
+  const card = await readFile(new URL('../src/components/LibraryCard.tsx', import.meta.url), 'utf8');
+  assert.match(courtRules, /<LibraryCard/);
+  assert.match(laws, /<LibraryCard/);
+  assert.match(card, /<Link to=\{to\} data-lawpex-reveal/);
+  assert.match(card, /<CardIllustration[^>]+lawpex-no-reveal/);
 });

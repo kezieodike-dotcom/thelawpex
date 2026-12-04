@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { ruleBookById } from '../src/data/courtRules';
 import { MemoryRouter } from 'react-router-dom';
 import { LegalDocumentReader } from '../src/components/ConstitutionReader';
 import { OfficialTextReader } from '../src/components/OfficialTextReader';
@@ -27,4 +28,21 @@ test('the embedded official text reader only opts in for long documents', () => 
   const long = renderToStaticMarkup(<OfficialTextReader title="Sample source" documentText={'Source text paragraph. '.repeat(400)} />);
   assert.ok(!short.includes('data-long-text-reader'));
   assert.ok(long.includes('data-long-text-reader'));
+});
+
+test('Supreme Court Rules page exposes the official rules as selectable text', async () => {
+  const book = ruleBookById('supreme-court')!;
+  const text = book.documentText ?? await book.documentTextLoader!();
+  assert.match(text, /ORDER 1/);
+  assert.match(text, /Short title/);
+
+  const html = renderToStaticMarkup(<MemoryRouter><LegalDocumentReader
+    documentId="rules-supreme-court" title={book.edition} documentText={text}
+    documentPath={book.documentPath} pageCount={book.documentPages}
+  /></MemoryRouter>);
+  assert.equal((html.match(/<article /g) || []).length, 104);
+  assert.match(html, /data-reader-line=/);
+  assert.match(html, /Official Gazette/i);
+  assert.match(html, /Search Supreme Court Rules/);
+  assert.match(html, /Open notebook/);
 });

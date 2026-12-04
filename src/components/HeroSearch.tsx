@@ -1,11 +1,12 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
-  ArrowRight,
   Mic,
   MicOff,
   Search,
-  Sparkles,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { normalizeCaseSearchText } from '../lib/caseSearch';
+import { HeroBackdrop } from './HeroBackdrop';
 import { LandmarkSearchPrompt } from './LandmarkSearchPrompt';
 
 interface VoiceRecognitionAlternative {
@@ -57,16 +58,16 @@ declare global {
 }
 
 interface HeroSearchProps {
+  cases: { id: string; title: string; citation: string }[];
   onSearch: (query?: string, category?: string) => void;
 }
 
 const METRICS = [
-  { label: 'Authority format', value: 'LDLR' },
   { label: 'Practice areas', value: '20+' },
   { label: 'Jurisdictions', value: '37' },
 ];
 
-export const HeroSearch: React.FC<HeroSearchProps> = ({ onSearch }) => {
+export const HeroSearch: React.FC<HeroSearchProps> = ({ onSearch, cases }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [isListening, setIsListening] = useState(false);
@@ -74,8 +75,18 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSearch }) => {
   const recognitionRef = useRef<VoiceRecognition | null>(null);
   const showLandmarkPrompt = !searchQuery && !searchFocused;
 
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const caseNames = useMemo(() => cases.map((item) => ({
+    item, text: normalizeCaseSearchText(`${item.title} ${item.citation}`),
+  })), [cases]);
+  const needle = normalizeCaseSearchText(searchQuery);
+  const suggestions = suggestionsOpen && needle.length >= 2
+    ? caseNames.filter(({ text }) => needle.split(' ').every(term => text.includes(term))).slice(0, 3)
+    : [];
+
   const submitSearch = (event: React.FormEvent) => {
     event.preventDefault();
+    setSuggestionsOpen(false);
     if (searchQuery.trim()) onSearch(searchQuery.trim());
     else onSearch();
   };
@@ -161,50 +172,51 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSearch }) => {
   };
 
   return (
-    <section className="lawpex-hero-motion lawpex-home-hero relative isolate overflow-hidden border-b border-white/10 bg-[#003f37] text-white">
-      <div className="absolute inset-0 -z-10" aria-hidden="true">
-        <img
-          src="/hero-justice.jpg"
-          alt=""
-          loading="eager"
-          fetchPriority="high"
-          className="lawpex-hero-image absolute inset-0 h-full w-full scale-[1.03] object-cover object-[55%_48%] opacity-75 sm:object-[58%_46%] lg:opacity-85"
-        />
-        <div className="lawpex-hero-wash absolute inset-0" />
-      </div>
+    <section className="lawpex-hero-motion lawpex-home-hero relative isolate overflow-hidden bg-[#003f37] text-white">
+      <HeroBackdrop />
 
-      <div className="mx-auto flex min-h-[620px] max-w-7xl flex-col items-center justify-center px-5 pb-14 pt-16 text-center sm:min-h-[680px] sm:px-8 sm:pb-16 sm:pt-20 lg:px-12 lg:pb-20 lg:pt-24">
+      <div className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-7xl flex-col items-center justify-center px-5 py-8 text-center [@media(max-height:480px)]:py-2 sm:px-8 lg:px-12">
         <div className="max-w-[820px]">
-          <div className="lawpex-hero-reveal inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/45 px-4 py-2 text-xs font-bold uppercase text-white/85 shadow-lg backdrop-blur-md [--hero-delay:80ms]">
-            <Sparkles className="h-3.5 w-3.5" />
-            Nigerian litigation workspace
-          </div>
-
-          <h1 className="lawpex-hero-reveal mx-auto mt-5 max-w-[780px] text-[2.5rem] font-bold leading-[1.08] text-white drop-shadow-[0_3px_18px_rgba(0,0,0,0.72)] sm:mt-6 sm:text-[4rem] sm:leading-[1.08] [--hero-delay:190ms]">
+          <h1 className="lawpex-hero-reveal mx-auto max-w-[780px] text-[2.5rem] font-bold leading-[1.08] text-white drop-shadow-[0_3px_18px_rgba(0,0,0,0.72)] sm:text-[4rem] sm:leading-[1.08] [--hero-delay:190ms]">
             Nigerian litigation, <span className="lawpex-hero-highlight">clearly connected.</span>
           </h1>
+          <p id="hero-search-guide" className="mx-auto mt-3 max-w-[42ch] text-balance text-base leading-relaxed text-white/95">
+            Search Nigerian cases, statutes, court rules and drafts by name, citation or keyword.
+          </p>
         </div>
 
         <form
           onSubmit={submitSearch}
-          className="lawpex-hero-search-shell lawpex-hero-reveal mt-8 w-full max-w-4xl rounded-[1.15rem] border border-white/15 bg-[#171717]/95 p-1.5 text-left shadow-[0_28px_70px_-24px_rgba(0,0,0,0.9)] backdrop-blur-xl sm:mt-9 sm:p-2 [--hero-delay:340ms]"
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setSuggestionsOpen(false);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') setSuggestionsOpen(false);
+            if (event.key === 'ArrowDown' && event.target instanceof HTMLInputElement && suggestions.length) {
+              event.preventDefault();
+              event.currentTarget.querySelector<HTMLAnchorElement>('a')?.focus();
+            }
+          }}
+          role="search"
+          className="lawpex-hero-reveal mt-5 w-full max-w-[46rem] sm:mt-6 [--hero-delay:340ms]"
         >
-          <div className="grid grid-cols-[minmax(0,1fr)_3rem_3rem] items-center gap-1.5 sm:flex sm:gap-2 sm:items-center">
+          <div className="flex items-center gap-1 rounded-full bg-[#191919] p-1.5 pl-5 text-left focus-within:ring-2 focus-within:ring-white/75 sm:p-2 sm:pl-6">
             <label className="relative min-w-0 flex-1">
               <span className="sr-only">Search LAWPEX</span>
-              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/55 sm:left-5 sm:h-5 sm:w-5" />
               <input
+                aria-describedby="hero-search-guide"
+                enterKeyHint="search"
                 value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
+                onChange={(event) => { setSearchQuery(event.target.value); setSuggestionsOpen(true); }}
                 onFocus={() => setSearchFocused(true)}
                 onBlur={() => setSearchFocused(false)}
-                placeholder={showLandmarkPrompt ? '' : 'Ask a legal question, search a citation, statute, rule or draft...'}
-                className="lawpex-focus-ring min-h-[52px] w-full rounded-xl border border-transparent bg-transparent py-3 pl-10 pr-2 text-base font-medium text-white placeholder:text-white/45 focus:border-white/10 focus:bg-white/5 focus:outline-none sm:min-h-[58px] sm:py-3.5 sm:pl-13 sm:pr-4"
+                placeholder={showLandmarkPrompt ? '' : 'Name, citation or keyword'}
+                className="min-h-11 w-full bg-transparent text-base text-white placeholder:text-white/65 focus:outline-none"
               />
               <LandmarkSearchPrompt
                 visible={showLandmarkPrompt}
                 testId="home-search-landmark-prompt"
-                className="absolute inset-y-0 left-10 right-2 text-sm font-medium text-white/60 sm:left-13 sm:right-4 sm:text-base"
+                className="absolute inset-0 text-base text-white/70"
               />
             </label>
 
@@ -213,10 +225,10 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSearch }) => {
               onClick={toggleVoiceInput}
               aria-label={isListening ? 'Stop voice search' : 'Start voice search'}
               aria-pressed={isListening}
-              className={`lawpex-focus-ring inline-flex min-h-[52px] min-w-[48px] items-center justify-center rounded-xl border text-base font-semibold transition active:scale-[0.98] sm:min-h-[58px] sm:min-w-[58px] ${
+              className={`lawpex-focus-ring grid size-11 shrink-0 place-items-center rounded-full ${
                 isListening
-                  ? 'border-[#f7c915] bg-[#f7c915] text-[#181411]'
-                  : 'border-white/10 bg-white/5 text-white/80 hover:border-white/25 hover:bg-white/10'
+                  ? 'bg-white/10 text-yellow-300'
+                  : 'text-white/85 hover:bg-white/10'
               }`}
             >
               {isListening ? <MicOff className="h-[18px] w-[18px] sm:h-5 sm:w-5" /> : <Mic className="h-[18px] w-[18px] sm:h-5 sm:w-5" />}
@@ -225,16 +237,27 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSearch }) => {
             <button
               type="submit"
               aria-label="Search LAWPEX"
-              className="lawpex-focus-ring inline-flex min-h-[52px] min-w-[48px] items-center justify-center rounded-xl border border-[#f7c915] bg-[#f7c915] text-[#181411] shadow-[0_8px_24px_-12px_rgba(247,201,21,0.8)] transition hover:bg-[#ffe05a] active:scale-[0.98] sm:min-h-[58px] sm:min-w-[58px]"
+              className="grid size-11 shrink-0 place-items-center rounded-full text-white [-webkit-tap-highlight-color:transparent] hover:bg-white/10 active:bg-white/15 focus-visible:outline-2 focus-visible:outline-white"
             >
-              <ArrowRight className="h-[18px] w-[18px] sm:h-5 sm:w-5" />
+              <Search aria-hidden="true" className="size-5" />
             </button>
           </div>
 
+          {suggestions.length > 0 && (
+            <div aria-label="Matching cases" className="mt-2 rounded-xl bg-white p-1.5 text-left text-stone-950">
+              {suggestions.map(({ item }) => (
+                <Link key={item.id} to={`/case-law/case/${item.id}`} className="lawpex-focus-ring flex min-h-11 flex-col justify-center rounded-lg px-3 py-1.5 hover:bg-stone-100">
+                  <span className="text-sm font-semibold">{item.title}</span>
+                  <span className="text-[0.8rem] text-stone-600">{item.citation}</span>
+                </Link>
+              ))}
+              <button type="submit" className="lawpex-focus-ring min-h-11 rounded-lg px-3 text-sm font-semibold underline">Search the library</button>
+            </div>
+          )}
           {voiceMessage && (
             <p
               className={`px-2 pt-2 text-xs font-bold ${
-                isListening ? 'text-[#f7d94c]' : 'text-white/65'
+                isListening ? 'text-[#f7d94c]' : 'text-white'
               }`}
               aria-live="polite"
             >
@@ -243,22 +266,13 @@ export const HeroSearch: React.FC<HeroSearchProps> = ({ onSearch }) => {
           )}
         </form>
 
-        <div className="lawpex-hero-reveal mt-7 flex w-full max-w-2xl flex-wrap justify-center gap-2 sm:mt-9 [--hero-delay:520ms]">
-          {METRICS.map((metric, index) => (
-            <div
-              key={metric.label}
-              style={{ '--hero-delay': `${620 + index * 90}ms` } as React.CSSProperties}
-              className="lawpex-hero-reveal min-w-[104px] rounded-full border border-white/12 bg-black/55 px-4 py-2.5 text-left shadow-lg backdrop-blur-md sm:min-w-[132px]"
-            >
-              <div className="text-base font-black text-white sm:text-lg">
-                {metric.value}
-              </div>
-              <div className="mt-0.5 text-[10px] font-bold uppercase text-white/65 sm:text-[11px]">
-                {metric.label}
-              </div>
-            </div>
+        <ul aria-label="Library coverage" className="lawpex-hero-reveal mt-5 flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm text-white/90 sm:gap-x-8 [--hero-delay:520ms]">
+          {METRICS.map((metric) => (
+            <li key={metric.label} className="whitespace-nowrap">
+              <strong className="font-bold text-white">{metric.value}</strong>{' '}{metric.label.toLowerCase()}
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
     </section>
   );

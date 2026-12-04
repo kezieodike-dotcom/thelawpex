@@ -30,6 +30,10 @@ export const APP_ROUTES: AppRoute[] = [
       "LAWPEX is Nigeria's premier AI-powered litigation, legal research, court rules, case laws, statutes and legal drafting platform for lawyers, judges, law firms and legal researchers.",
   },
   {
+    id: 'about', path: '/about', label: 'About LAWPEX', title: 'About LAWPEX',
+    description: 'How LAWPEX brings Nigerian case reports, court rules and drafting tools together for litigation practice.',
+  },
+  {
     id: 'ai-assistant',
     path: '/ai-assistant',
     label: 'Ai Draft Wizard',

@@ -23,7 +23,7 @@ test('the Constitution has a dedicated reader route and document-derived control
   assert.match(app, /path="\/constitution"/);
   assert.match(app, /path="\/constitution\/:sectionId"/);
   assert.match(route, /constitution1999Text/);
-  assert.match(reader, /placeholder={`Search \$\{title\}`}/);
+  assert.match(reader, /aria-label={`Search \$\{title\}`}/);
   assert.match(reader, /Reading theme/);
   assert.match(reader, /constitution-bookmarks/);
   assert.match(reader, /Schedules/);

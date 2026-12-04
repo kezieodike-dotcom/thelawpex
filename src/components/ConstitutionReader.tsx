@@ -1,4 +1,9 @@
+import { ModuleHeader } from './ModuleHeader';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { ReaderHighlightMenu } from './ReaderHighlightMenu';
+import { indexPage, markedLine, type LineMark, type SavedPassage } from './readerPassages';
+import { ArrowLeft, ChevronUp, NotebookPen, Settings2, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { LegalPageText } from './LegalPageText';
 import { useSourceLegalLayout } from '../lib/sourceLegalLayout';
@@ -19,6 +24,7 @@ import {
 } from 'lucide-react';
 
 export interface LegalDocumentReaderProps {
+  standalone?: boolean;
   documentText: string;
   title?: string;
   documentLabel?: string;
@@ -94,8 +100,8 @@ const parsePages = (documentText: string): ConstitutionPage[] =>
   documentText
     .split(/(?=^## Page \d+\s*$)/m)
     .map((chunk) => {
-      const match = chunk.match(/^## Page (\d+)\s*\n([\s\S]*)$/);
-      return { pageNumber: Number(match?.[1] ?? 0), text: match?.[2] ?? chunk };
+      const match = chunk.match(/^## Page (\d+)(?:\s*\n([\s\S]*))?$/);
+      return { pageNumber: Number(match?.[1] ?? 0), text: match ? (match[2] ?? '') : chunk };
     })
     .filter((page) => page.pageNumber > 0);
 
@@ -222,7 +228,8 @@ const getSectionIdFromHash = () => {
   return window.location.hash.replace(/^#/, '');
 };
 
-export const LegalDocumentReader: React.FC<LegalDocumentReaderProps> = ({
+const Reader: React.FC<LegalDocumentReaderProps> = ({
+  standalone = false,
   documentText,
   title = 'THE CONSTITUTION OF THE FEDERAL REPUBLIC OF NIGERIA 1999',
   documentLabel = 'Official source text',
@@ -243,12 +250,36 @@ export const LegalDocumentReader: React.FC<LegalDocumentReaderProps> = ({
   const [query, setQuery] = useState('');
   const [theme, setTheme] = useState<ReadingTheme>('light');
   const [fontScale, setFontScale] = useState(1);
-  const [tocOpen, setTocOpen] = useState(false);
+  const [panel, setPanel] = useState<'contents' | 'saved' | 'settings' | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const rootRef = useRef<HTMLElement>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const findRef = useRef<HTMLDivElement>(null);
+  const [showResults, setShowResults] = useState(false);
+  const [showRunningTitle, setShowRunningTitle] = useState(false);
+
+  useEffect(() => {
+    const heading = rootRef.current?.closest('main')?.querySelector('.lawpex-module-hero h1');
+    if (!heading || !toolbarRef.current) return;
+    const top = parseFloat(getComputedStyle(toolbarRef.current).top) || 0;
+    const observer = new IntersectionObserver(([entry]) => {
+      setShowRunningTitle(entry.boundingClientRect.bottom <= top);
+    }, { rootMargin: `-${top}px 0px 0px` });
+    observer.observe(heading);
+    return () => observer.disconnect();
+  }, [documentId]);
+  const [activeHit, setActiveHit] = useState(-1);
+  const noteToFocus = useRef<string | null>(null);
+  const [notice, setNotice] = useState('');
+  const [passages, setPassages] = useState<SavedPassage[]>([]);
+  const [bookmarks, setBookmarks] = useState<string[]>([]);
+  const passageKey = `lawpex-reader-highlights:${documentId}`;
   const [expandedChapters, setExpandedChapters] = useState<string[]>(structure.chapters.slice(0, 1).map((chapter) => chapter.id));
   const startPage = isConstitutionDocument ? (pages[0]?.pageNumber ?? 1) : 1;
   const [activePage, setActivePage] = useState(startPage);
+  const [jumpPage, setJumpPage] = useState(String(startPage));
   const [copied, setCopied] = useState(false);
-  const [bookmarked, setBookmarked] = useState(false);
+
   const initialVisiblePages = useMemo(
     () => new Set(pages.filter((page) => Math.abs(page.pageNumber - startPage) <= 1).map((page) => page.pageNumber)),
     [pages, startPage],
@@ -269,7 +300,8 @@ export const LegalDocumentReader: React.FC<LegalDocumentReaderProps> = ({
 
   const goToPage = (pageNumber: number, anchorId?: string) => {
     setActivePage(pageNumber);
-    setTocOpen(false);
+    setPanel(null);
+    setShowResults(false);
     setVisiblePages((current) => {
       const next = new Set(current);
       pages
@@ -278,8 +310,9 @@ export const LegalDocumentReader: React.FC<LegalDocumentReaderProps> = ({
       return next;
     });
     window.setTimeout(() => {
-      const target = anchorId ? document.getElementById(anchorId) : pageRefs.current[pageNumber];
-      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const page = pageRefs.current[pageNumber];
+      const target = (anchorId?.startsWith('[') ? page?.querySelector(anchorId) : anchorId && document.getElementById(anchorId)) || page;
+      target?.scrollIntoView({ behavior: 'instant', block: 'start' });
     }, 50);
   };
 
@@ -299,7 +332,6 @@ export const LegalDocumentReader: React.FC<LegalDocumentReaderProps> = ({
 
         const pageNumber = Number(visibleEntry.target.getAttribute('data-page-number'));
         if (!pageNumber) return;
-        setActivePage(pageNumber);
         setVisiblePages((current) => {
           const next = new Set(current);
           pages
@@ -319,29 +351,95 @@ export const LegalDocumentReader: React.FC<LegalDocumentReaderProps> = ({
   }, [pages]);
 
   useEffect(() => {
-    const storedScale = window.localStorage.getItem('constitution-font-scale');
-    const storedTheme = window.localStorage.getItem('constitution-theme') as ReadingTheme | null;
-    if (storedScale) setFontScale(Number(storedScale));
-    if (storedTheme === 'light' || storedTheme === 'sepia' || storedTheme === 'dark') setTheme(storedTheme);
+    try {
+      const scale = Number(localStorage.getItem('constitution-font-scale'));
+      if (scale >= 0.9 && scale <= 1.6) setFontScale(scale);
+      const storedTheme = localStorage.getItem('constitution-theme');
+      if (storedTheme === 'light' || storedTheme === 'sepia' || storedTheme === 'dark') setTheme(storedTheme);
+    } catch { /* Browser preferences are optional. */ }
+  }, []);
+
+  useEffect(() => {
     const target = initialSectionId || getSectionIdFromHash();
     if (target) {
       const section = structure.sections.find((item) => item.id === target || item.id === `${documentId}-${target}`);
       const chapter = structure.chapters.find((item) => item.id === target || item.id === `${documentId}-${target}`);
       const schedule = structure.schedules.find((item) => item.id === target || item.id === `${documentId}-${target}`);
-      if (section) window.setTimeout(() => goToPage(section.pageNumber, section.id), 0);
+      const page = pages.find(item => target === `${documentId}-page-${item.pageNumber}`);
+      if (page) window.setTimeout(() => goToPage(page.pageNumber), 0);
+      else if (section) window.setTimeout(() => goToPage(section.pageNumber, section.id), 0);
       else if (chapter) window.setTimeout(() => goToChapter(chapter), 0);
       else if (schedule) window.setTimeout(() => goToSchedule(schedule), 0);
     }
   }, [documentId, initialSectionId, structure.sections, structure.chapters, structure.schedules, sourceLayout]);
 
   useEffect(() => {
-    const saved = JSON.parse(window.localStorage.getItem('constitution-bookmarks') || '[]') as string[];
-    setBookmarked(saved.includes(getSectionIdFromHash()));
-  }, []);
+    try {
+      const saved = JSON.parse(localStorage.getItem(passageKey) || '[]');
+      const places = JSON.parse(localStorage.getItem('constitution-bookmarks') || '[]');
+      if (Array.isArray(saved)) setPassages(saved.filter(item => item && typeof item.quote === 'string' && item.ranges?.length));
+      if (Array.isArray(places)) setBookmarks(places.filter(item => typeof item === 'string'));
+    } catch { /* Reading is available with storage disabled. */ }
+  }, [passageKey]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!panel || !dialog) return;
+    dialog.showModal();
+    if (panel === 'saved' && noteToFocus.current) {
+      dialog.querySelector<HTMLTextAreaElement>(`[data-note-id="${CSS.escape(noteToFocus.current)}"]`)?.focus();
+      noteToFocus.current = null;
+    }
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { dialog.close(); document.body.style.overflow = overflow; };
+  }, [panel]);
+
+  useEffect(() => {
+    if (!showResults) return;
+    const outside = (event: PointerEvent) => {
+      if (!findRef.current?.contains(event.target as Node)) setShowResults(false);
+    };
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, [showResults]);
+
+  useEffect(() => {
+    let frame = 0;
+    const trackPage = () => {
+      frame = 0;
+      const boundary = (toolbarRef.current?.getBoundingClientRect().bottom ?? 64) + 24;
+      const last = pages.at(-1);
+      const lastPageTop = last && pageRefs.current[last.pageNumber]?.getBoundingClientRect().top;
+      if (last && lastPageTop !== undefined && lastPageTop < window.innerHeight &&
+          window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) {
+        setActivePage(last.pageNumber);
+        return;
+      }
+      let low = 0, high = pages.length - 1;
+      while (low < high) {
+        const mid = Math.ceil((low + high) / 2);
+        const top = pageRefs.current[pages[mid].pageNumber]?.getBoundingClientRect().top;
+        if (top !== undefined && top <= boundary) low = mid;
+        else high = mid - 1;
+      }
+      if (pages[low]) setActivePage(pages[low].pageNumber);
+    };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(trackPage); };
+    const resize = new ResizeObserver(schedule);
+    if (rootRef.current) resize.observe(rootRef.current);
+    window.addEventListener('scroll', schedule, { passive: true });
+    return () => { resize.disconnect(); cancelAnimationFrame(frame); window.removeEventListener('scroll', schedule); };
+  }, [pages]);
+
+  useEffect(() => {
+    const prepare = () => flushSync(() => setVisiblePages(new Set(pages.map(page => page.pageNumber))));
+    window.addEventListener('beforeprint', prepare);
+    return () => window.removeEventListener('beforeprint', prepare);
+  }, [pages]);
 
   const goToSection = (section: ConstitutionSection) => {
     window.history.replaceState(null, '', `#${section.id}`);
-    setBookmarked(JSON.parse(window.localStorage.getItem('constitution-bookmarks') || '[]').includes(section.id));
     goToPage(section.pageNumber, section.id);
   };
 
@@ -350,78 +448,102 @@ export const LegalDocumentReader: React.FC<LegalDocumentReaderProps> = ({
     goToPage(schedule.pageNumber, schedule.id);
   };
 
-  const toggleBookmark = () => {
-    const section = structure.sections.find((item) => item.pageNumber === activePage);
-    if (!section) return;
-    const bookmarks = JSON.parse(window.localStorage.getItem('constitution-bookmarks') || '[]') as string[];
-    const next = bookmarks.includes(section.id) ? bookmarks.filter((item) => item !== section.id) : [...bookmarks, section.id];
-    window.localStorage.setItem('constitution-bookmarks', JSON.stringify(next));
-    window.history.replaceState(null, '', `#${section.id}`);
-    setBookmarked(next.includes(section.id));
+  const places = useMemo(() => bookmarks.flatMap(id => {
+    const section = structure.sections.find(item => item.id === id);
+    if (section) return [{ id, page: section.pageNumber, label: section.heading }];
+    const page = pages.find(item => id === `${documentId}-page-${item.pageNumber}`);
+    return page ? [{ id, page: page.pageNumber, label: '' }] : [];
+  }), [bookmarks, documentId, pages, structure]);
+  const pageId = `${documentId}-page-${activePage}`;
+  const bookmarked = places.some(place => place.id === pageId);
+  const changeBookmark = (id: string) => {
+    try {
+      const old: string[] = JSON.parse(localStorage.getItem('constitution-bookmarks') || '[]');
+      const next = old.includes(id) ? old.filter(item => item !== id) : [...old, id];
+      localStorage.setItem('constitution-bookmarks', JSON.stringify(next));
+      setBookmarks(next);
+    } catch { setNotice('Unable to save this bookmark on this device.'); }
   };
-
+  const savePassages = (update: (current: SavedPassage[]) => SavedPassage[]) => {
+    try {
+      const current: SavedPassage[] = JSON.parse(localStorage.getItem(passageKey) || '[]');
+      const next = update(current);
+      localStorage.setItem(passageKey, JSON.stringify(next));
+      setPassages(next);
+      return true;
+    } catch {
+      setNotice('Unable to save the highlight on this device.');
+      return false;
+    }
+  };
   const copyPage = async () => {
-    const page = pages.find((item) => item.pageNumber === activePage);
+    const page = pages.find(item => item.pageNumber === activePage);
     if (!page) return;
-    await navigator.clipboard.writeText(page.text);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1600);
+    try {
+      await navigator.clipboard.writeText(page.text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch { setNotice('Copy is unavailable in this browser.'); }
   };
-
   const shareReader = async () => {
-    if (navigator.share) await navigator.share({ title: 'Constitution of the Federal Republic of Nigeria', url: window.location.href });
-    else await navigator.clipboard.writeText(window.location.href);
+    const url = new URL(window.location.href);
+    url.hash = pageId;
+    try {
+      if (navigator.share) await navigator.share({ title, url: url.href });
+      else { await navigator.clipboard.writeText(url.href); setNotice('Page link copied.'); }
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) setNotice('Sharing is unavailable in this browser.');
+    }
   };
 
-  const searchResults = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return [];
-    return pages
-      .map((page) => {
-        const haystack = page.text.toLowerCase();
-        const index = haystack.indexOf(needle);
-        if (index < 0) return null;
-        const start = Math.max(0, index - 90);
-        const end = Math.min(page.text.length, index + needle.length + 150);
-        return { pageNumber: page.pageNumber, snippet: page.text.slice(start, end).replace(/\s+/g, ' ') };
-      })
-      .filter((result): result is { pageNumber: number; snippet: string } => Boolean(result))
-      .slice(0, 40);
-  }, [pages, query]);
-
-  const themeClass = theme === 'dark' ? 'bg-neutral-950 text-neutral-100' : theme === 'sepia' ? 'bg-[#f4eddf] text-[#30271d]' : 'bg-[#f5f7f5] text-neutral-950';
-  const pageClass = theme === 'dark' ? 'border-neutral-800 bg-neutral-900 text-neutral-100' : theme === 'sepia' ? 'border-[#d8cbb4] bg-[#fbf5e9] text-[#30271d]' : 'border-neutral-200 bg-white text-neutral-950';
-  return (
-    <main
-      data-long-text-reader={pages.length > 1 || pages.some(page => page.text.length >= 6000) ? '' : undefined}
-      className={`min-h-[100dvh] overflow-x-hidden ${themeClass}`}
-      style={{ fontFamily: uiFont }}
-    >
-      <header className="border-b border-emerald-950/20 bg-[#123b2a] text-white print:bg-white print:text-black">
-        <div className="mx-auto max-w-[1680px] px-4 py-6 sm:px-8 lg:px-10">
-          <div className="flex flex-wrap items-start justify-between gap-5">
-            <div>
-              <Link to={backPath} className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-200 hover:text-white print:hidden">
-                Back to library
-              </Link>
-              <h1 className="mt-3 max-w-4xl text-2xl font-black leading-tight sm:text-4xl">{title}</h1>
-              <p className="mt-2 text-sm text-emerald-100">{documentLabel}</p>
-            </div>
-            <div className="flex flex-wrap gap-2 print:hidden">
-              <button type="button" onClick={() => setTocOpen(true)} className="inline-flex h-10 items-center gap-2 rounded-lg border border-emerald-200/40 px-3 text-xs font-bold lg:hidden"><Menu className="h-4 w-4" /> Contents</button>
-              {documentPath && <a href={documentPath} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-3 text-xs font-bold text-emerald-950"><FileText className="h-4 w-4" /> Source PDF <ExternalLink className="h-3.5 w-3.5" /></a>}
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <div className="mx-auto grid max-w-[1680px] gap-0 px-0 py-4 sm:px-4 sm:py-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:px-8">
-        <aside className={`${tocOpen ? 'fixed inset-0 z-20 block bg-black/40 p-4' : 'hidden'} lg:static lg:block lg:bg-transparent lg:p-0 print:hidden`}>
-          <div className={`${tocOpen ? 'h-full max-w-sm overflow-y-auto bg-[#f3f7ef] p-5 shadow-xl' : ''} sticky top-5 border-r border-emerald-900/10 bg-[#f3f7ef] lg:h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:overscroll-contain`}>
-            <div className="flex items-center justify-between border-b border-emerald-900/20 pb-3">
-              <h2 className="text-xs font-black uppercase tracking-[0.16em] text-emerald-900">Contents</h2>
-              <button type="button" onClick={() => setTocOpen(false)} className="rounded p-1 lg:hidden" aria-label="Close contents"><X className="h-4 w-4" /></button>
-            </div>
+  const indexedPages = useMemo(() => pages.map(page => ({ ...indexPage(page.text), page: page.pageNumber })), [pages]);
+  const search = useMemo(() => {
+    const term = query.trim();
+    const hits: { page: number; start: number }[] = [];
+    const results: { page: number; first: number; snippet: string }[] = [];
+    const marks = new Map<string, LineMark[]>();
+    if (!term) return { hits, results, marks };
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = new RegExp(escaped.split(/\s+/).join('\\s+'), 'gi');
+    for (const { page, text, starts, lengths } of indexedPages) {
+      let line = 0;
+      let first = true;
+      for (const found of text.matchAll(pattern)) {
+        const start = found.index!;
+        const end = start + found[0].length;
+        const match = hits.length;
+        if (first) results.push({ page, first: match, snippet: text.slice(Math.max(0, start - 48), end + 68) });
+        first = false;
+        hits.push({ page, start });
+        while (line + 1 < starts.length && starts[line + 1] <= start) line++;
+        for (let i = line; i < starts.length && starts[i] < end; i++) {
+          const from = Math.max(0, start - starts[i]);
+          const to = Math.min(end, starts[i] + lengths[i]) - starts[i];
+          if (to <= from) continue;
+          const key = `${page}:${i}`;
+          const list = marks.get(key) || [];
+          list.push({ from, to, match }); marks.set(key, list);
+        }
+      }
+    }
+    return { hits, results, marks };
+  }, [indexedPages, query]);
+  const marks = useMemo(() => {
+    const next = new Map(search.marks);
+    for (const passage of passages) for (const range of passage.ranges) {
+      const key = `${range.page}:${range.line}`;
+      next.set(key, [...(next.get(key) || []), { from: range.from, to: range.to, saved: passage.id, color: passage.color }]);
+    }
+    return next;
+  }, [passages, search]);
+  const visitMatch = (index: number) => {
+    if (!search.hits.length) return;
+    const target = (index + search.hits.length) % search.hits.length;
+    setActiveHit(target);
+    goToPage(search.hits[target].page, `[data-reader-match="${target}"]`);
+  };
+  const themeClass = theme === 'dark' ? 'bg-neutral-900 text-neutral-100' : theme === 'sepia' ? 'bg-[#fbf5e9] text-[#30271d]' : 'bg-white text-neutral-950';
+  const contents = (
             <nav aria-label={`${title} table of contents`} className="mt-3 space-y-1">
               <button type="button" onClick={() => goToPage(startPage)} className="w-full rounded px-2 py-2 text-left text-sm font-bold hover:bg-emerald-50">{isConstitutionDocument ? 'Preamble' : 'Document start'}</button>
               {isRulesDocument && structure.chapters.length > 0 && (
@@ -492,56 +614,172 @@ export const LegalDocumentReader: React.FC<LegalDocumentReaderProps> = ({
                 </div>
               )}
             </nav>
+  );
+  const panelTitle = panel === 'contents' ? 'Contents' : panel === 'saved' ? 'Your notebook' : 'Reading settings';
+  const openPanel = (next: typeof panel) => {
+    setNotice('');
+    setJumpPage(String(activePage));
+    setShowResults(false);
+    setPanel(next);
+  };
+  function savePreference(key: string, value: string) {
+    try { localStorage.setItem(key, value); }
+    catch { setNotice('This preference applies for this visit.'); }
+  }
+  function changeSize(delta: number) {
+    const next = Math.max(0.9, Math.min(1.6, Math.round((fontScale + delta) * 10) / 10));
+    setFontScale(next);
+    savePreference('constitution-font-scale', String(next));
+  }
+  return (
+    <section ref={rootRef}
+      data-long-text-reader={pages.length > 1 || pages.some(page => page.text.length >= 6000) ? '' : undefined}
+      className={`lawpex-reader lawpex-no-reveal min-h-[100dvh] ${standalone ? '' : '-mx-4 sm:mx-0'} ${themeClass}`} style={{ fontFamily: uiFont }}>
+      {standalone && <>
+        <ModuleHeader title={title} />
+        <div className="reader-intro">
+          <div className="reader-width">
+            <Link to={backPath} className="reader-back print:hidden"><ArrowLeft size={16} /> Back to library</Link>
+            <p>{documentLabel}</p>
           </div>
-        </aside>
+        </div>
+      </>}
+      <div ref={toolbarRef} className="reader-toolbar print:hidden">
+        <div className="reader-width reader-tools">
+          <button type="button" className="reader-icon reader-contents-button" aria-label="Contents" title="Contents" onClick={() => openPanel('contents')}><Menu /></button>
+          <div className="reader-running-title">
+            {showRunningTitle && <strong title={title}>{title}</strong>}
+            <button type="button" className="reader-page-link" aria-label={`Go to page. Current page ${activePage}`} onClick={() => openPanel('contents')}>Page {activePage} of {pageCount ?? pages.at(-1)?.pageNumber} <ChevronDown size={12} /></button>
+          </div>
+          <div className="reader-buttons">
+            <button type="button" className="reader-icon" aria-label="Open notebook" title="Highlights and bookmarks" onClick={() => openPanel('saved')}><NotebookPen /></button>
+            <button type="button" className="reader-icon" aria-label="Reading settings" title="Reading settings" onClick={() => openPanel('settings')}><Settings2 /></button>
+          </div>
+          <div ref={findRef} className="reader-find" onKeyDown={event => {
+            if (event.key === 'Escape') setShowResults(false);
+          }} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setShowResults(false); }}>
+            <Search size={17} aria-hidden="true" />
+            <input placeholder="Search this document" aria-label={`Search ${title}`} value={query}
+              onFocus={() => setShowResults(true)}
+              onChange={event => { setQuery(event.target.value); setActiveHit(-1); setShowResults(true); }}
+              onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); visitMatch(activeHit + (event.shiftKey && activeHit >= 0 ? -1 : 1)); } }} />
+            {query.trim() && <>
+              <small aria-live="polite">{activeHit >= 0 ? `${activeHit + 1}/` : ''}{search.hits.length}</small>
+              <button type="button" disabled={!search.hits.length} aria-label="Previous match" onClick={() => visitMatch(activeHit < 0 ? search.hits.length - 1 : activeHit - 1)}><ChevronUp /></button>
+              <button type="button" disabled={!search.hits.length} aria-label="Next match" onClick={() => visitMatch(activeHit + 1)}><ChevronDown /></button>
+              <button type="button" aria-label="Clear search" onClick={() => { setQuery(''); setActiveHit(-1); findRef.current?.querySelector('input')?.focus(); }}><X /></button>
+            </>}
+            {showResults && query.trim() && <div className="reader-results">
+              <p role="status">{search.hits.length ? `${search.hits.length} ${search.hits.length === 1 ? 'match' : 'matches'} · ${search.results.length} ${search.results.length === 1 ? 'page' : 'pages'}` : 'No matches in this document.'}</p>
+              {search.results.map(result => <button type="button" key={result.page} onClick={() => visitMatch(result.first)}>
+                <strong>PDF page {result.page}</strong>{' '}<span>{result.snippet}</span>
+              </button>)}
+            </div>}
+          </div>
+        </div>
+      </div>
+      {!panel && <ReaderHighlightMenu reader={rootRef} toolbar={toolbarRef} passages={passages} save={savePassages}
+        openNote={id => { noteToFocus.current = id; openPanel('saved'); }} />}
 
-        <section className="min-w-0 bg-white">
-          <div className="sticky top-0 z-10 mb-4 border-b border-emerald-900/15 bg-white px-3 py-3 print:hidden sm:px-5">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative w-full min-w-0 basis-full sm:min-w-[220px] sm:flex-1 sm:basis-auto">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-800" />
-                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`Search ${title}`} aria-label={`Search ${title}`} className="h-10 w-full rounded-lg border border-emerald-900/20 bg-white pl-9 pr-3 text-sm text-neutral-950 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20" />
+      <dialog ref={dialogRef} className="reader-dialog" aria-labelledby="reader-panel-title"
+        onCancel={() => setPanel(null)} onClick={event => { if (event.target === event.currentTarget) setPanel(null); }}>
+        <div className="reader-sheet">
+          <div className="reader-sheet-head">
+            <h2 id="reader-panel-title">{panelTitle}</h2>
+            <button type="button" className="reader-icon" onClick={() => setPanel(null)} aria-label={`Close ${panelTitle.toLowerCase()}`}><X /></button>
+          </div>
+          {panel === 'contents' && <>
+            <form className="reader-jump" onSubmit={event => {
+              event.preventDefault();
+              const page = pages.find(item => item.pageNumber === Number(jumpPage));
+              if (page) goToPage(page.pageNumber);
+              else setNotice('Choose a page included in this document.');
+            }}>
+              <label htmlFor="reader-jump-page">Go to page</label>
+              <input id="reader-jump-page" type="number" min={startPage} max={pages.at(-1)?.pageNumber} required value={jumpPage} onChange={event => setJumpPage(event.target.value)} />
+              <button type="submit">Go</button>
+            </form>
+            {contents}
+          </>}
+          {panel === 'saved' && <>
+            <h3>Bookmarks</h3>
+            <button type="button" className="reader-action" aria-pressed={bookmarked} onClick={() => changeBookmark(pageId)}>
+              <Bookmark size={16} />{bookmarked ? 'Remove bookmark' : 'Bookmark this page'} · {activePage}
+            </button>
+            {places.map(place => <div className="reader-saved-row" key={place.id}>
+              <button type="button" onClick={() => goToPage(place.page, place.id)}>Page {place.page}{place.label && ` · ${place.label}`}</button>
+              <button type="button" className="reader-icon" aria-label={`Remove bookmark on page ${place.page}`} onClick={() => changeBookmark(place.id)}><Trash2 /></button>
+            </div>)}
+            <h3>Highlights</h3>
+            {!passages.length && <p>Select a passage in the document, then choose a highlight colour. Tap a saved highlight to edit it.</p>}
+            {passages.map(passage => <div key={passage.id} className="reader-entry">
+              <div className="reader-saved-row">
+                <button type="button" onClick={() => goToPage(passage.ranges[0].page, `[data-reader-line="${passage.ranges[0].line}"]`)}>
+                  <small>Page {passage.ranges[0].page}</small><q>{passage.quote}</q>
+                </button>
+                <button type="button" className="reader-icon" aria-label="Delete highlight" onClick={() => savePassages(current => current.filter(item => item.id !== passage.id))}><Trash2 /></button>
               </div>
-              <button type="button" onClick={() => setFontScale((scale) => { const next = Math.max(0.9, Number((scale - 0.1).toFixed(1))); window.localStorage.setItem('constitution-font-scale', String(next)); return next; })} className="inline-flex h-10 items-center gap-1 whitespace-nowrap rounded-lg border border-emerald-900/20 bg-white px-3 text-xs font-bold text-neutral-800" aria-label="Decrease text size"><Minus className="h-3.5 w-3.5" /> A</button>
-              <button type="button" onClick={() => setFontScale((scale) => { const next = Math.min(1.3, Number((scale + 0.1).toFixed(1))); window.localStorage.setItem('constitution-font-scale', String(next)); return next; })} className="inline-flex h-10 items-center gap-1 whitespace-nowrap rounded-lg border border-emerald-900/20 bg-white px-3 text-xs font-bold text-neutral-800" aria-label="Increase text size">A <Plus className="h-3.5 w-3.5" /></button>
-              <select value={theme} onChange={(event) => { const next = event.target.value as ReadingTheme; setTheme(next); window.localStorage.setItem('constitution-theme', next); }} aria-label="Reading theme" className="h-10 rounded-lg border border-emerald-900/20 bg-white px-3 text-xs font-bold text-neutral-800"><option value="light">Light</option><option value="sepia">Sepia</option><option value="dark">Dark</option></select>
-              <button type="button" onClick={toggleBookmark} className={`inline-flex h-10 items-center gap-1 whitespace-nowrap rounded-lg border px-3 text-xs font-bold ${bookmarked ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-emerald-900/20 bg-white text-neutral-800'}`}><Bookmark className="h-3.5 w-3.5" /> {bookmarked ? 'Saved' : 'Save'}</button>
-              <button type="button" onClick={copyPage} className="inline-flex h-10 items-center gap-1 whitespace-nowrap rounded-lg border border-emerald-900/20 bg-white px-3 text-xs font-bold text-neutral-800"><Copy className="h-3.5 w-3.5" /> {copied ? 'Copied' : 'Copy'}</button>
-              <button type="button" onClick={() => window.print()} className="inline-flex h-10 items-center gap-1 whitespace-nowrap rounded-lg border border-emerald-900/20 bg-white px-3 text-xs font-bold text-neutral-800"><Printer className="h-3.5 w-3.5" /> Print</button>
-              <button type="button" onClick={shareReader} className="inline-flex h-10 items-center gap-1 whitespace-nowrap rounded-lg border border-emerald-900/20 bg-white px-3 text-xs font-bold text-neutral-800"><Share2 className="h-3.5 w-3.5" /> Share</button>
+              <textarea data-note-id={passage.id} aria-label="Note on this highlight" placeholder="Add a note…" rows={2} value={passage.note} onChange={event => savePassages(current => current.map(item => item.id === passage.id ? { ...item, note: event.target.value } : item))} />
+            </div>)}
+          </>}
+          {panel === 'settings' && <>
+            <h3>Text size</h3>
+            <div className="reader-actions">
+              <button type="button" aria-label="Decrease text size" disabled={fontScale <= 0.9} onClick={() => changeSize(-0.1)}><Minus size={16} /></button>
+              <span>{Math.round(fontScale * 100)}%</span>
+              <button type="button" aria-label="Increase text size" disabled={fontScale >= 1.6} onClick={() => changeSize(0.1)}><Plus size={16} /></button>
             </div>
-          </div>
+            <h3>Reading theme</h3>
+            <div className="reader-actions">{(['light','sepia','dark'] as const).map(tone =>
+              <button key={tone} type="button" aria-pressed={tone === theme} onClick={() => { setTheme(tone); savePreference('constitution-theme', tone); }}>{tone}</button>)}</div>
+            <h3>Document tools</h3>
+            <div className="reader-actions">
+              <button type="button" onClick={copyPage}><Copy size={16} />{copied ? 'Copied' : 'Copy page'}</button>
+              <button type="button" onClick={shareReader}><Share2 size={16} />Share page</button>
+              <button type="button" onClick={() => { setPanel(null); requestAnimationFrame(() => window.print()); }}><Printer size={16} />Print</button>
+              {documentPath && <a href={documentPath} target="_blank" rel="noreferrer"><FileText size={16} />Source PDF <ExternalLink size={12} /></a>}
+            </div>
+          </>}
+          {notice && <p role="status">{notice}</p>}
+        </div>
+      </dialog>
 
-          {query.trim() && <div className="mb-5 border-l-2 border-emerald-700 bg-emerald-50 p-4 print:hidden"><p className="text-xs font-black uppercase tracking-wider text-emerald-900">{searchResults.length} matching page{searchResults.length === 1 ? '' : 's'}</p>{searchResults.length > 0 ? <div className="mt-3 space-y-2">{searchResults.map((result) => <button key={result.pageNumber} type="button" onClick={() => goToPage(result.pageNumber)} className="block w-full text-left text-xs leading-5 text-neutral-700 hover:text-emerald-900"><span className="font-black text-emerald-800">PDF page {result.pageNumber}</span> - {result.snippet}</button>)}</div> : <p className="mt-2 text-sm text-neutral-700">No matching text was found in the source document.</p>}</div>}
-
-          <div className="space-y-4 px-1 pb-6 sm:px-5">
-            {pages.map((page) => {
-              const isVisible = visiblePages.has(page.pageNumber);
-              return (
-                <article
-                  key={page.pageNumber}
-                  ref={(element) => { pageRefs.current[page.pageNumber] = element; }}
-                  id={`${documentId}-page-${page.pageNumber}`}
-                  data-page-number={page.pageNumber}
-                  className={`scroll-mt-24 min-w-0 overflow-hidden border px-3 py-5 shadow-[0_12px_35px_-30px_rgba(15,23,42,0.5)] sm:px-10 sm:py-9 lg:px-14 ${pageClass} ${isVisible ? '' : 'min-h-[30rem] sm:min-h-[42rem]'}`}
-                >
-                  <div className="mb-5 flex items-center justify-between border-b border-current/10 pb-3 text-[10px] font-black uppercase tracking-[0.18em] text-emerald-800">
-                    <span>Source document text</span>
-                    <span>PDF page {page.pageNumber}{pageCount ? ` of ${pageCount}` : ''}</span>
-                  </div>
-                  {isVisible ? (
-                    <LegalPageText text={page.text} pageNumber={page.pageNumber} fontScale={fontScale} anchorByPageLine={anchorByPageLine} sourceLayout={sourceLayout?.pages[String(page.pageNumber)]} />
-                  ) : (
-                    <div aria-hidden="true" className="h-72 animate-pulse rounded bg-emerald-950/[0.03] sm:h-[30rem]" />
-                  )}
-                </article>
-              );
-            })}
-          </div>
+      <div className="reader-width reader-layout">
+        <aside className="reader-side print:hidden">
+          <h2>Contents</h2>
+          {contents}
+        </aside>
+        <section className="min-w-0 pb-6">
+          {pages.map((page) => {
+            const isVisible = visiblePages.has(page.pageNumber);
+            return (
+              <article
+                key={page.pageNumber}
+                ref={(element) => { pageRefs.current[page.pageNumber] = element; }}
+                id={`${documentId}-page-${page.pageNumber}`}
+                data-page-number={page.pageNumber}
+                className={`reader-page min-w-0 py-5 sm:py-8 ${isVisible ? '' : 'min-h-[30rem] sm:min-h-[42rem]'}`}
+              >
+                <div className="mb-4 text-xs font-medium opacity-75">
+                  <span className="sr-only">Source document text · </span>
+                  <span>PDF page {page.pageNumber}{pageCount ? ` of ${pageCount}` : ''}</span>
+                </div>
+                {!page.text.trim() ? (
+                  <p className="text-sm">This page has no extracted text.{documentPath && <> <a className="underline" href={`${documentPath}#page=${page.pageNumber}`} target="_blank" rel="noreferrer">View the source PDF</a></>}</p>
+                ) : isVisible ? (
+                  <LegalPageText renderLine={(line, text) => markedLine(line, text, marks.get(`${page.pageNumber}:${line}`), activeHit)} text={page.text} pageNumber={page.pageNumber} fontScale={fontScale} anchorByPageLine={anchorByPageLine} sourceLayout={sourceLayout?.pages[String(page.pageNumber)]} />
+                ) : (
+                  <div aria-hidden="true" className="h-72 animate-pulse rounded bg-emerald-950/[0.03] sm:h-[30rem]" />
+                )}
+              </article>
+            );
+          })}
         </section>
       </div>
-    </main>
+    </section>
   );
 };
+
+export const LegalDocumentReader: React.FC<LegalDocumentReaderProps> = props => <Reader key={props.documentId || 'constitution'} {...props} />;
 
 export const ConstitutionReader = LegalDocumentReader;

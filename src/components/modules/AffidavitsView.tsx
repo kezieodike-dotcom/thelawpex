@@ -1,3 +1,5 @@
+import { ModuleHeader } from '../ModuleHeader';
+import { CardIllustration } from '../LibraryCard';
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -193,15 +195,10 @@ const AffidavitDirectory: React.FC<{ onCustomizeDraft: (draft: LegalDraft) => vo
   }, [needle]);
 
   return (
-    <div className="bg-white text-neutral-900 min-h-screen py-8">
+    <div className="bg-white text-neutral-900 min-h-screen pb-8">
+      <ModuleHeader title="Sample Agreements and Affidavits" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="lawpex-module-hero bg-yellow-100 border border-yellow-400/70 rounded-2xl p-6 sm:p-8 mb-8 shadow-xl">
-          <span className="bg-yellow-400 text-neutral-950 text-[10px] font-black px-2.5 py-0.5 rounded uppercase">
-            Module 6
-          </span>
-          <h1 className="text-2xl sm:text-4xl font-black font-serif text-neutral-900 mt-2">
-            SAMPLE AGREEMENTS AND AFFIDAVITS
-          </h1>
+        <div className="mb-6 pt-5 sm:mb-8 sm:pt-7">
           <p className="text-xs sm:text-sm text-neutral-700 max-w-3xl mt-1 leading-relaxed">
             Sample agreements and standalone affidavits for Nigerian practice. Open a document for
             its full text, statutory basis, practice notes and copy-to-Word controls.
@@ -226,6 +223,7 @@ const AffidavitDirectory: React.FC<{ onCustomizeDraft: (draft: LegalDraft) => vo
         {needle ? (
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-5">
             <DirectoryColumn
+              illustration="draft"
               title="Sample agreements"
               subtitle={`${agreementMatches.length} agreement${agreementMatches.length === 1 ? '' : 's'} matching "${needle}"`}
             >
@@ -242,6 +240,7 @@ const AffidavitDirectory: React.FC<{ onCustomizeDraft: (draft: LegalDraft) => vo
             </DirectoryColumn>
 
             <DirectoryColumn
+              illustration="affidavit"
               title="Sample affidavits"
               subtitle={`${matches.length} affidavit${matches.length === 1 ? '' : 's'} matching "${needle}"`}
             >
@@ -257,6 +256,7 @@ const AffidavitDirectory: React.FC<{ onCustomizeDraft: (draft: LegalDraft) => vo
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-5">
             <DirectoryColumn
+              illustration="draft"
               title="Sample agreements"
               subtitle={`${SAMPLE_AGREEMENTS.length} editable agreement samples`}
             >
@@ -269,6 +269,7 @@ const AffidavitDirectory: React.FC<{ onCustomizeDraft: (draft: LegalDraft) => vo
             </DirectoryColumn>
 
             <DirectoryColumn
+              illustration="affidavit"
               title="Affidavits"
               subtitle={`${STANDALONE_AFFIDAVITS.length} standalone affidavit templates`}
             >
@@ -283,17 +284,19 @@ const AffidavitDirectory: React.FC<{ onCustomizeDraft: (draft: LegalDraft) => vo
   );
 };
 
-const DirectoryColumn: React.FC<{ title: string; subtitle: string; children: React.ReactNode }> = ({
+const DirectoryColumn: React.FC<{ illustration: string; title: string; subtitle: string; children: React.ReactNode }> = ({
+  illustration,
   title,
   subtitle,
   children,
 }) => (
   <section className="min-w-0">
-    <div className="mb-4 flex items-start justify-between gap-3 border-b border-neutral-200 pb-3">
+    <div className="mb-3 flex items-center justify-between gap-3 rounded-xl bg-[#edf3ed] px-4 py-2">
       <div>
         <h2 className="text-base font-black font-serif text-neutral-900">{title}</h2>
         <p className="mt-1 text-[11px] font-semibold text-neutral-500">{subtitle}</p>
       </div>
+      <CardIllustration name={illustration} className="w-16 shrink-0" />
     </div>
     <div className="space-y-3">{children}</div>
   </section>
@@ -348,14 +351,14 @@ const AgreementDetail: React.FC<{
   const previewHtmlForActions = previewHtml || buildWordDraft(agreement.title, `LAWPEX — ${agreement.areaOfLaw}`, agreement.sampleText);
 
   return (
-    <div className="min-h-screen bg-white py-8 text-neutral-900">
+    <div className="min-h-screen bg-white pb-8 text-neutral-900">
+      <ModuleHeader title={agreement.title} />
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-        <div className="mb-6 border-b border-neutral-200 pb-5">
+        <div className="mb-6 pt-5 sm:mb-8 sm:pt-7">
           <Link to="/affidavits" className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-yellow-700 hover:text-yellow-900">
             <ArrowLeft className="h-3.5 w-3.5" /> Sample agreements and affidavits
           </Link>
           <span className="mt-4 inline-block rounded border border-yellow-400/60 bg-yellow-400/20 px-2 py-0.5 text-[10px] font-bold uppercase text-yellow-700">{agreement.category} agreement</span>
-          <h1 className="mt-2 font-serif text-2xl font-black sm:text-4xl">{agreement.title}</h1>
           <p className="mt-2 max-w-3xl text-sm leading-7 text-neutral-700">{agreement.description}</p>
         </div>
 
@@ -418,10 +421,10 @@ const AffidavitDetail: React.FC<{
   onCustomizeDraft: (draft: LegalDraft) => void;
 }> = ({ affidavit, onCustomizeDraft }) => {
   return (
-    <div className="bg-white text-neutral-900 min-h-screen py-8">
+    <div className="bg-white text-neutral-900 min-h-screen pb-8">
+      <ModuleHeader title={affidavit.title} />
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="bg-yellow-100 border border-yellow-400/70 rounded-2xl p-6 sm:p-8 mb-6 shadow-xl">
+        <div className="mb-6 pt-5 sm:mb-8 sm:pt-7">
           <Link
             to="/affidavits"
             className="inline-flex items-center gap-1.5 text-[11px] font-bold text-yellow-700 hover:text-yellow-800 uppercase tracking-wider"
@@ -429,10 +432,6 @@ const AffidavitDetail: React.FC<{
             <ArrowLeft className="w-3.5 h-3.5" />
             All affidavits
           </Link>
-
-          <h1 className="text-xl sm:text-3xl font-black font-serif text-neutral-900 mt-2 leading-snug">
-            {affidavit.title}
-          </h1>
           <p className="text-xs sm:text-sm text-neutral-700 mt-2 leading-relaxed">
             {affidavit.description}
           </p>

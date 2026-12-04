@@ -1,3 +1,4 @@
+import { ModuleHeader } from '../ModuleHeader';
 import React, { useState } from 'react';
 import { BookOpen, Search, Bookmark, Clock, User, Share2 } from 'lucide-react';
 import { LEGAL_ARTICLES } from '../../data/legalData';
@@ -6,14 +7,10 @@ export const LegalArticlesView: React.FC = () => {
   const [selectedArticle, setSelectedArticle] = useState(LEGAL_ARTICLES[0]);
 
   return (
-    <div className="bg-white text-neutral-900 min-h-screen py-8">
+    <div className="bg-white text-neutral-900 min-h-screen pb-8">
+      <ModuleHeader title="Peer-Reviewed Legal Articles & Journals" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="lawpex-module-hero bg-yellow-100 border border-yellow-400/70 rounded-2xl p-6 sm:p-8 mb-8 shadow-xl">
-          <span className="bg-yellow-400 text-neutral-950 text-[10px] font-black px-2.5 py-0.5 rounded uppercase">
-            MODULE 10
-          </span>
-          <h1 className="text-2xl sm:text-4xl font-black font-serif text-neutral-900 mt-2">Peer-Reviewed Legal Articles & Journals</h1>
+        <div className="mb-6 pt-5 sm:mb-8 sm:pt-7">
           <p className="text-xs sm:text-sm text-neutral-700 max-w-3xl mt-1">
             Thousands of expert legal commentaries authored by Senior Advocates of Nigeria, law professors, and judges on emerging legal trends, evidence law, CAMA 2020, and arbitration.
           </p>

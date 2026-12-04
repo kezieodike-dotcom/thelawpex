@@ -14,7 +14,7 @@ test('affidavit module is renamed to sample agreements and affidavits', async ()
   assert.doesNotMatch(routes, /All Manner of Affidavits/);
   assert.match(home, /Sample Agreements and Affidavits/);
   assert.doesNotMatch(home, /All Manner of Affidavits/);
-  assert.match(view, /SAMPLE AGREEMENTS AND AFFIDAVITS/);
+  assert.match(view, /Sample Agreements and Affidavits/i);
   assert.doesNotMatch(view, /All Manner of Affidavits/);
 });
 

@@ -1,6 +1,7 @@
+import { ModuleHeader } from '../ModuleHeader';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, ChevronRight, ArrowLeft, Gavel, Scale, Landmark, Building2 } from 'lucide-react';
+import { Search, ChevronRight, ArrowLeft } from 'lucide-react';
 import {
   COURT_RULE_CATEGORIES,
   CourtRuleBook,
@@ -11,6 +12,8 @@ import {
   ruleBooksInCategory,
   searchRuleBook,
 } from '../../data/courtRules';
+import { stateSlug } from '../../data/nigeria';
+import { LibraryCard } from '../LibraryCard';
 import { DocumentActions } from '../DocumentActions';
 import { OfficialPdfReader } from '../OfficialPdfReader';
 import { LegalDocumentReader } from '../ConstitutionReader';
@@ -23,13 +26,13 @@ interface CourtRulesViewProps {
   bookId?: string;
 }
 
-const CATEGORY_ICONS: Record<CourtRuleCategoryId, React.ElementType> = {
-  magistrate: Building2,
-  'high-court': Landmark,
-  'national-industrial-court': Scale,
-  'federal-high-court': Landmark,
-  'court-of-appeal': Gavel,
-  'supreme-court': Gavel,
+const COURT_ART: Record<CourtRuleCategoryId, [illustration: string, tone: string]> = {
+  magistrate: ['magistrate', 'bg-[#edf2ec]'],
+  'high-court': ['high-court', 'bg-[#f8efdb]'],
+  'national-industrial-court': ['industrial-court', 'bg-[#e6eff3]'],
+  'federal-high-court': ['federal-high-court', 'bg-[#efeae1]'],
+  'court-of-appeal': ['appeal-steps', 'bg-[#f3ece6]'],
+  'supreme-court': ['supreme-scales', 'bg-[#e1efe6]'],
 };
 
 export const CourtRulesView: React.FC<CourtRulesViewProps> = ({ categoryId, bookId }) => {
@@ -48,13 +51,10 @@ export const CourtRulesView: React.FC<CourtRulesViewProps> = ({ categoryId, book
 // ---------------------------------------------------------------------------
 
 const CategoryDirectory: React.FC = () => (
-  <div className="bg-white text-neutral-900 min-h-screen py-8">
+  <div className="bg-white text-neutral-900 min-h-screen pb-8">
+    <ModuleHeader title="Court Rules" />
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div className="lawpex-module-hero bg-yellow-100 border border-yellow-400/70 rounded-2xl p-6 sm:p-8 mb-8 shadow-xl">
-        <span className="bg-yellow-400 text-neutral-950 text-[10px] font-black px-2.5 py-0.5 rounded uppercase">
-          Module 2
-        </span>
-        <h1 className="text-2xl sm:text-4xl font-black font-serif text-neutral-900 mt-2">Court Rules</h1>
+      <div className="mb-6 pt-5 sm:mb-8 sm:pt-7">
         <p className="text-xs sm:text-sm text-neutral-700 max-w-3xl mt-1 leading-relaxed">
           The rules of every court you will appear in. Open a court and use the search banner to go
           straight to a rule, an Order, or an area of court process.
@@ -63,39 +63,13 @@ const CategoryDirectory: React.FC = () => (
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {COURT_RULE_CATEGORIES.map((category) => {
-          const Icon = CATEGORY_ICONS[category.id];
+          const [illustration, tone] = COURT_ART[category.id];
           const books = ruleBooksInCategory(category.id);
-
           return (
-            <Link
-              key={category.id}
-              to={`/court-rules/${category.id}`}
-              data-lawpex-reveal
-              className="bg-yellow-100 border border-neutral-200 hover:border-yellow-500/50 rounded-2xl p-6 transition shadow-lg group flex flex-col justify-between"
-            >
-              <div className="flex gap-4">
-                <div className="lawpex-no-reveal w-10 h-10 rounded-xl bg-yellow-400/20 border border-yellow-400/70 flex items-center justify-center shrink-0">
-                  <Icon className="w-5 h-5 text-yellow-700" />
-                </div>
-                <div>
-                  <h2 className="text-base font-black font-serif text-neutral-900 group-hover:text-yellow-700 transition">
-                    {category.label}
-                  </h2>
-                  <p className="text-[11px] text-neutral-600 mt-1.5 leading-relaxed">
-                    {category.description}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-4 pt-3 border-t border-neutral-200 flex items-center justify-between">
-                <span className="text-[11px] text-neutral-500">
-                  {category.isStateBased
-                    ? `${books.length} jurisdictions — click and see them`
-                    : `${books[0]?.orders.length ?? 0} Orders`}
-                </span>
-                <ChevronRight className="w-4 h-4 text-yellow-700" />
-              </div>
-            </Link>
+            <LibraryCard key={category.id} to={`/court-rules/${category.id}`}
+              title={category.label} description={category.description}
+              count={category.isStateBased ? `${books.length} jurisdictions` : `${books[0]?.orders.length ?? 0} Orders`}
+              illustration={illustration} tone={tone} />
           );
         })}
       </div>
@@ -118,61 +92,57 @@ const CategoryPage: React.FC<{ categoryId: CourtRuleCategoryId }> = ({ categoryI
   }
 
   const needle = query.trim().toLowerCase();
-  const visible = books.filter(
-    (book) => !needle || book.courtName.toLowerCase().includes(needle) || book.state?.toLowerCase().includes(needle),
-  );
+  const visible = books.filter((book) => {
+    const alias = book.state === 'Federal Capital Territory' ? 'FCT' : '';
+    return [book.state, book.courtName, alias].some((term) => term?.toLowerCase().includes(needle));
+  });
 
   return (
-    <div className="bg-white text-neutral-900 min-h-screen py-8">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-yellow-100 border border-yellow-400/70 rounded-2xl p-6 sm:p-8 mb-8 shadow-xl">
-          <Link
-            to="/court-rules"
-            className="inline-flex items-center gap-1.5 text-[11px] font-bold text-yellow-700 hover:text-yellow-800 uppercase tracking-wider"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            All court rules
-          </Link>
+    <div className="min-h-screen bg-white pb-12 text-neutral-900">
+      <ModuleHeader title={categoryId === 'high-court' ? 'High Court Rules' : category.label} />
 
-          <h1 className="text-2xl sm:text-4xl font-black font-serif text-neutral-900 mt-2">
-            {category.label}
-          </h1>
-          <p className="text-xs sm:text-sm text-neutral-700 max-w-3xl mt-1 leading-relaxed">
-            {category.description}
-          </p>
-
-          <div className="mt-6 relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-yellow-700" />
-            <input
-              type="text"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Find a state e.g. Lagos, Kano, Rivers, Federal Capital Territory..."
-              className="w-full bg-white text-xs sm:text-sm pl-11 pr-4 py-3.5 rounded-xl border border-neutral-200 text-neutral-900 focus:outline-none focus:border-yellow-400"
-            />
-          </div>
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <Link to="/court-rules" className="lawpex-focus-ring mt-3 inline-flex min-h-11 items-center gap-2 rounded text-sm font-medium text-[#305c52] hover:underline">
+          <ArrowLeft aria-hidden="true" className="size-4" /> All court rules
+        </Link>
+        <p className="mt-1 max-w-3xl text-pretty text-sm leading-relaxed text-stone-700 sm:text-base">
+          {category.description}
+        </p>
+        <div className="relative my-5 max-w-xl">
+          <Search aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-[#43675d]" />
+          <input
+            type="search"
+            aria-label="Find a state or the FCT"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Find a state or the FCT"
+            className="min-h-12 w-full rounded-full bg-[#f1f5f2] py-3 pl-12 pr-5 text-base text-stone-900 placeholder:text-stone-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#265b50]"
+          />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <ul aria-label="Court rule books by jurisdiction" className="grid grid-cols-1 gap-2 min-[550px]:grid-cols-2 min-[900px]:grid-cols-3 xl:grid-cols-4">
           {visible.map((book) => (
-            <Link
-              key={book.id}
-              to={`/court-rules/${categoryId}/${book.id}`}
-              className="bg-yellow-100 border border-neutral-200 hover:border-yellow-500/50 rounded-xl p-4 transition group flex items-center justify-between gap-3"
-            >
-              <div>
-                <h2 className="text-sm font-bold font-serif text-neutral-900 group-hover:text-yellow-700 transition">
-                  {book.state}
-                </h2>
-                <p className="text-[11px] text-neutral-500 mt-0.5">{book.courtName}</p>
-              </div>
-              <ChevronRight className="w-4 h-4 text-yellow-700 shrink-0" />
-            </Link>
+            <li key={book.id}>
+              <Link
+                to={`/court-rules/${categoryId}/${book.id}`}
+                className="lawpex-focus-ring group flex h-full items-center gap-3 rounded-xl bg-[#f7f7f2] px-3 py-3 text-[#183b34] transition-colors hover:bg-[#e8f0e9] sm:p-4"
+              >
+                {book.state && (
+                  <svg aria-hidden="true" viewBox="0 0 64 64" className="size-14 shrink-0">
+                    <use href={`/illustrations/state-outlines.svg#${stateSlug(book.state)}`} />
+                  </svg>
+                )}
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-base font-semibold leading-tight">{book.state}</h2>
+                  <p className="mt-1 text-sm leading-snug text-stone-600">{book.courtName}</p>
+                </div>
+                <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-[#517367]" />
+              </Link>
+            </li>
           ))}
-        </div>
-
+        </ul>
         {visible.length === 0 && (
-          <p className="text-sm text-neutral-600">No jurisdiction matches “{query}”.</p>
+          <p role="status" className="py-2 text-sm text-stone-600">No jurisdiction matches “{query}”.</p>
         )}
       </div>
     </div>
@@ -233,10 +203,10 @@ const RuleBookPage: React.FC<{
   const totalRules = book.orders.reduce((count, order) => count + order.rules.length, 0);
 
   return (
-    <div className="bg-white text-neutral-900 min-h-screen py-8">
+    <div className="bg-white text-neutral-900 min-h-screen pb-8">
+      <ModuleHeader title={book.courtName} />
       <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header with the search banner on top, as every rule book carries */}
-        <div className="bg-yellow-100 border border-yellow-400/70 rounded-2xl p-6 sm:p-8 mb-8 shadow-xl">
+        <div className="mb-6 pt-5 sm:mb-8 sm:pt-7">
           <Link
             to={backPath}
             className="inline-flex items-center gap-1.5 text-[11px] font-bold text-yellow-700 hover:text-yellow-800 uppercase tracking-wider"
@@ -244,10 +214,6 @@ const RuleBookPage: React.FC<{
             <ArrowLeft className="w-3.5 h-3.5" />
             {categoryLabel}
           </Link>
-
-          <h1 className="text-2xl sm:text-4xl font-black font-serif text-neutral-900 mt-2">
-            {book.courtName}
-          </h1>
           <p className="text-[11px] text-yellow-700 font-mono mt-1">{editionLabel(book)}</p>
           {!documentLoading && !loadedDocumentText && (
             <p className="text-xs sm:text-sm text-neutral-700 max-w-3xl mt-2 leading-relaxed">
@@ -267,9 +233,7 @@ const RuleBookPage: React.FC<{
             </Link>
             <LegalDocumentReader
               title={editionLabel(book)}
-              documentLabel={`${book.courtName}${book.year ? ` · ${book.year}` : ''} · Official source text`}
               documentId={`rules-${book.id}`}
-              backPath={backPath}
               documentText={loadedDocumentText}
               documentPath={book.documentPath}
               pageCount={book.documentPages}

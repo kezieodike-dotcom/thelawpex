@@ -1,3 +1,5 @@
+import { ModuleHeader } from '../ModuleHeader';
+import { CardIllustration } from '../LibraryCard';
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -116,10 +118,10 @@ export const AreasOfLawView: React.FC<AreasOfLawViewProps> = ({
   }
 
   return (
-    <div className="bg-white text-neutral-900 min-h-screen py-8">
+    <div className="bg-white text-neutral-900 min-h-screen pb-8">
+      <ModuleHeader title={currentArea.title} />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="bg-yellow-100 border border-yellow-400/70 rounded-2xl p-6 sm:p-8 mb-8 shadow-xl">
+        <div className="mb-6 pt-5 sm:mb-8 sm:pt-7">
           <Link
             to="/areas-of-law"
             className="inline-flex items-center gap-1.5 text-[11px] font-bold text-yellow-700 hover:text-yellow-800 uppercase tracking-wider"
@@ -127,10 +129,6 @@ export const AreasOfLawView: React.FC<AreasOfLawViewProps> = ({
             <ArrowLeft className="w-3.5 h-3.5" />
             All forms and precedents
           </Link>
-
-          <h1 className="text-2xl sm:text-4xl font-black font-serif text-neutral-900 mt-2">
-            {currentArea.title}
-          </h1>
           <p className="text-xs sm:text-sm text-neutral-700 max-w-3xl mt-1 leading-relaxed">
             {currentArea.description}
           </p>
@@ -206,19 +204,39 @@ export const AreasOfLawView: React.FC<AreasOfLawViewProps> = ({
 // Directory — the search space and the list of areas of law
 // ---------------------------------------------------------------------------
 
+const practiceArt: Record<string, string> = {
+  'criminal-law': 'criminal-law',
+  'civil-litigation': 'supreme-scales',
+  'constitutional-law': 'federal-statutes',
+  'human-rights': 'human-rights',
+  'corporate-law': 'corporate',
+  'banking-finance': 'finance',
+  'tax-law': 'tax',
+  'election-petitions': 'election',
+  'land-property': 'property',
+  'probate-estates': 'probate',
+  'matrimonial-causes': 'matrimonial',
+  'family-law': 'family',
+  'labour-employment': 'labour',
+  'intellectual-property': 'technology',
+  'maritime-admiralty': 'maritime',
+  'aviation-law': 'aviation',
+  'insurance-law': 'insurance',
+  'energy-law': 'energy',
+  'environmental-law': 'environment',
+  'arbitration-adr': 'arbitration',
+};
+
 const AreaDirectory: React.FC<{
   areas: typeof AREAS_OF_LAW;
   query: string;
   onQueryChange: (value: string) => void;
   onSelectArea: (areaId: string) => void;
 }> = ({ areas, query, onQueryChange, onSelectArea }) => (
-  <div className="bg-white text-neutral-900 min-h-screen py-8">
+  <div className="bg-white text-neutral-900 min-h-screen pb-8">
+    <ModuleHeader title="Forms and Precedents" />
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div className="lawpex-module-hero bg-yellow-100 border border-yellow-400/70 rounded-2xl p-6 sm:p-8 mb-8 shadow-xl">
-        <span className="bg-yellow-400 text-neutral-950 text-[10px] font-black px-2.5 py-0.5 rounded uppercase">
-          Module 1
-        </span>
-        <h1 className="text-2xl sm:text-4xl font-black font-serif text-neutral-900 mt-2">Forms and Precedents</h1>
+      <div className="mb-6 pt-5 sm:mb-8 sm:pt-7">
         <p className="text-xs sm:text-sm text-neutral-700 max-w-3xl mt-1 leading-relaxed">
           Choose a practice area. Every forms and precedents space opens with the same eight tools — demand letters,
           sample processes for both sides, likely preliminary objections and counter affidavits, the
@@ -245,12 +263,14 @@ const AreaDirectory: React.FC<{
             <button
               key={area.id}
               onClick={() => onSelectArea(area.id)}
-              className="text-left bg-yellow-100 border border-neutral-200 hover:border-yellow-500/50 rounded-2xl p-5 transition shadow-lg group flex flex-col justify-between"
+              data-lawpex-reveal
+              className="lawpex-focus-ring group flex flex-col justify-between rounded-xl bg-[#f3f4ee] p-5 text-left hover:bg-[#eaf0e7]"
             >
               <div>
-                <h2 className="text-base font-black font-serif text-neutral-900 group-hover:text-yellow-700 transition">
-                  {area.title}
-                </h2>
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="font-serif text-lg font-bold leading-snug text-[#193d36] group-hover:underline">{area.title}</h2>
+                  <CardIllustration name={practiceArt[area.id] ?? 'precedents'} className="w-16 shrink-0" />
+                </div>
                 <p className="text-[11px] text-neutral-600 mt-1.5 leading-relaxed line-clamp-3">
                   {area.description}
                 </p>

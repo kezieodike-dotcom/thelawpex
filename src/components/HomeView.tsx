@@ -2,18 +2,13 @@ import React, { useState } from 'react';
 import {
   ArrowRight,
   BadgeCheck,
-  BookOpen,
   ChevronDown,
-  FileText,
-  Gavel,
-  Landmark,
-  Newspaper,
-  Scale,
-  ShieldCheck,
-  Sparkles,
-  Video,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { normalizeCaseSearchText } from '../lib/caseSearch';
+import { CardIllustration } from './LibraryCard';
 import { HeroSearch } from './HeroSearch';
+import { LandmarkCaseShelf } from './LandmarkCaseShelf';
 import { TestimonialsSection } from './ui/testimonial-v2';
 import { LANDMARK_CASES } from '../data/legalData';
 import { usePublishedCases } from '../lib/publishedCases';
@@ -25,63 +20,39 @@ interface HomeViewProps {
   onOpenViewer: (item: any) => void;
 }
 
-const normaliseCaseQuery = (value: string) =>
-  value
-    .toLowerCase()
-    .replace(/\b(versus|vs)\b/g, 'v')
-    .replace(/&/g, ' and ')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-const findDirectCaseMatch = (query: string, caseLaws: typeof LANDMARK_CASES) => {
-  const needle = normaliseCaseQuery(query);
-  if (!needle) return undefined;
-
-  const exactMatch = caseLaws.find((item) => {
-    const title = normaliseCaseQuery(item.title);
-    const citation = normaliseCaseQuery(item.citation);
-    return needle === normaliseCaseQuery(item.id)
-      || needle === title
-      || needle === citation
-      || needle.includes(`${title} ${citation}`)
-      || (needle.includes(title) && needle.length > title.length);
-  });
-  if (exactMatch) return exactMatch;
-
-  const ignoredTokens = new Set(['v', 'and', 'anor', 'ors', 'the']);
-  const queryTokens = new Set(needle.split(' ').filter((token) => !ignoredTokens.has(token)));
-  const partyMatches = caseLaws.filter((item) => {
-    const partyTokens = normaliseCaseQuery(item.title)
-      .split(' ')
-      .filter((token) => !ignoredTokens.has(token));
-    return partyTokens.length >= 2 && partyTokens.every((token) => queryTokens.has(token));
-  });
-
-  return partyMatches.length === 1 ? partyMatches[0] : undefined;
-};
-
 const MODULES = [
-  { id: 'case-law', title: 'Case Laws', desc: 'Structured reports with facts, issues, ratio and principles.', icon: Scale, tone: 'sky' },
-  { id: 'areas-of-law', title: 'Forms and Precedents', desc: 'Search practice areas and open drafting forms, samples and precedents.', icon: BookOpen, tone: 'light' },
-  { id: 'court-rules', title: 'Court Rules', desc: 'Magistrate, High Court, NICN, Federal High Court, CA and Supreme Court rules.', icon: Gavel, tone: 'light' },
-  { id: 'laws', title: 'Nigerian Laws & Statutes', desc: 'Federal laws and the laws of the 36 states and the FCT.', icon: Landmark, tone: 'light' },
-  { id: 'appeals', title: 'Appeals', desc: 'Rights of appeal, leave, timelines and appeal drafts across the court ladder.', icon: Newspaper, tone: 'light' },
-  { id: 'drafts', title: 'Draft Library', desc: 'Court processes and agreements prepared for editing.', icon: FileText, tone: 'yellow' },
-  { id: 'affidavits', title: 'Sample Agreements and Affidavits', desc: 'Agreement samples and sworn depositions with statutory basis.', icon: ShieldCheck, tone: 'light' },
-  { id: 'practicals', title: 'Different Courtroom Procedures', desc: 'Courtroom steps and what counsel says in court.', icon: Video, tone: 'light' },
-  { id: 'learn-litigation-ai', title: 'Learn Litigation with AI Tools', desc: 'Prompt-led lessons for research, drafting and advocacy.', icon: Sparkles, tone: 'light' },
-  { id: 'articles', title: 'Legal Articles', desc: 'Practice notes and commentary for Nigerian practitioners.', icon: Newspaper, tone: 'light' },
+  {
+    id: 'case-law', title: 'Case Laws', illustration: 'workspace-reports', color: 'bg-sky-50',
+    description: 'Structured reports with facts, issues, ratio and principles.',
+  },
+  {
+    id: 'areas-of-law', title: 'Forms and Precedents', illustration: 'workspace-forms', color: 'bg-emerald-50',
+    description: 'Search practice areas and open drafting forms, samples and precedents.',
+  },
+  {
+    id: 'court-rules', title: 'Court Rules', illustration: 'workspace-rules', color: 'bg-amber-50',
+    description: 'Magistrate, High Court, NICN, Federal High Court, CA and Supreme Court rules.',
+  },
+  {
+    id: 'laws', title: 'Nigerian Laws & Statutes', illustration: 'workspace-statutes', color: 'bg-stone-100',
+    description: 'Federal laws and the laws of the 36 states and the FCT.',
+  },
+  { id: 'appeals', title: 'Appeals', illustration: 'appeal-steps', color: 'bg-sky-50', description: 'Rights of appeal, leave, timelines and appeal drafts across the court ladder.' },
+  { id: 'drafts', title: 'Draft Library', illustration: 'draft', color: 'bg-emerald-50', description: 'Court processes and agreements prepared for editing.' },
+  { id: 'affidavits', title: 'Sample Agreements and Affidavits', illustration: 'affidavit', color: 'bg-amber-50', description: 'Agreement samples and sworn depositions with statutory basis.' },
+  { id: 'practicals', title: 'Different Courtroom Procedures', illustration: 'procedure', color: 'bg-stone-100', description: 'Courtroom steps and what counsel says in court.' },
+  { id: 'learn-litigation-ai', title: 'Learn Litigation with AI Tools', illustration: 'learning', color: 'bg-sky-50', description: 'Prompt-led lessons for research, drafting and advocacy.' },
+  { id: 'articles', title: 'Legal Articles', illustration: 'articles', color: 'bg-emerald-50', description: 'Practice notes and commentary for Nigerian practitioners.' },
 ];
 
 const FAQS = [
   {
     q: 'What is LAWPEX?',
-    a: 'LAWPEX is an AI-powered Nigerian litigation workspace for legal research, statutes, court rules, court processes, affidavits, case laws and legal education.',
+    a: 'LAWPEX brings Nigerian case reports, statutes, court rules and drafting resources together for lawyers preparing for court.',
   },
   {
-    q: 'Is the AI output final legal advice?',
-    a: 'No. It is drafting and research assistance. Counsel should verify every authority, rule, date, filing requirement and court-specific practice point before use.',
+    q: 'Where do the library materials come from?',
+    a: 'The library draws on legal textbooks, Nigerian court judgments, statutes and court rules.',
   },
   {
     q: 'Which jurisdictions does it cover?',
@@ -91,6 +62,18 @@ const FAQS = [
     q: 'Can I export materials?',
     a: 'Yes. Many resources include copy-to-Word and .doc download actions so drafts, principles and rules can move directly into working documents.',
   },
+  {
+    q: 'How do I find a case by citation?',
+    a: 'Enter the citation in the homepage search field. An exact citation opens the case report. You can also search by party name and choose a match.',
+  },
+  {
+    q: 'Where can I read the full judgment?',
+    a: 'Open a case report and select Whole case. Where a ratio includes a source reference, select Open source passage to jump to the cited page.',
+  },
+  {
+    q: 'Can I attach documents to a draft?',
+    a: 'Yes. The draft wizard accepts PDF, DOCX, TXT and Markdown files. You can attach up to eight supporting documents, up to 10 MB each.',
+  },
 ];
 
 const FaqItem: React.FC<{ q: string; a: string }> = ({ q, a }) => {
@@ -99,6 +82,7 @@ const FaqItem: React.FC<{ q: string; a: string }> = ({ q, a }) => {
   return (
     <div className="border-b border-[#181411]/10 py-5 last:border-b-0">
       <button
+        aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
         className="lawpex-focus-ring flex w-full items-center justify-between gap-4 rounded-lg text-left"
       >
@@ -110,21 +94,11 @@ const FaqItem: React.FC<{ q: string; a: string }> = ({ q, a }) => {
   );
 };
 
-const moduleClass = (tone: string, index: number) => {
-  const base = 'lawpex-module-tile group relative flex flex-col overflow-hidden rounded-lg border p-5 text-left sm:p-6';
-  const layout = index === 0
-    ? 'md:col-span-2 md:row-span-2'
-    : index === MODULES.length - 1
-      ? 'md:col-span-4 md:min-h-[160px]'
-      : '';
-  if (tone === 'yellow') return `${base} ${layout} border-[#181411]/20 bg-[#f7c915] text-[#181411]`;
-  if (tone === 'sky') return `${base} ${layout} border-sky-200 bg-[#dff5ff] text-[#181411]`;
-  return `${base} ${layout} border-[#181411]/12 bg-white text-[#181411]`;
-};
-
 export const HomeView: React.FC<HomeViewProps> = ({ setActiveTab, onOpenSearch, onOpenCase, onOpenViewer }) => {
+  const [expanded, setExpanded] = useState(false);
+  const [moreFaqs, setMoreFaqs] = useState(false);
   const { cases: publishedCases } = usePublishedCases();
-  const caseLaws = [...LANDMARK_CASES, ...publishedCases];
+  const caseLaws = React.useMemo(() => [...LANDMARK_CASES, ...publishedCases], [publishedCases]);
   const latestCases = [...caseLaws].sort((a, b) => b.year - a.year).slice(0, 5);
   const primaryCase = latestCases[0];
   const secondaryCases = latestCases.slice(1);
@@ -132,8 +106,12 @@ export const HomeView: React.FC<HomeViewProps> = ({ setActiveTab, onOpenSearch, 
   return (
     <div className="lawpex-home overflow-hidden bg-[#fffdf6]">
       <HeroSearch
+        cases={caseLaws}
         onSearch={(query) => {
-          const directCase = query ? findDirectCaseMatch(query, caseLaws) : undefined;
+          const needle = normalizeCaseSearchText(query ?? '');
+          const directCase = needle && caseLaws.find((item) =>
+            [item.title, item.citation, item.id, `${item.title} ${item.citation}`].some((value) => normalizeCaseSearchText(value) === needle),
+          );
           if (directCase) {
             onOpenCase(directCase.id);
             return;
@@ -142,51 +120,40 @@ export const HomeView: React.FC<HomeViewProps> = ({ setActiveTab, onOpenSearch, 
         }}
       />
 
-      <section className="border-b border-[#181411]/10 bg-[#f7c915] py-16 sm:py-20">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
-          <div className="grid gap-7 lg:grid-cols-[1fr_auto] lg:items-end">
-            <div>
-              <p className="text-xs font-bold uppercase text-[#5f4a08]">The LAWPEX workspace</p>
-              <h2 className="mt-3 max-w-2xl text-3xl font-bold leading-tight text-[#181411] sm:text-4xl">
-                One legal issue. Every tool you need to move it forward.
-              </h2>
-            </div>
+      <section aria-labelledby="workspace-title" className="bg-white py-7 text-[#181411] sm:py-10">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:flex lg:items-start lg:gap-16 lg:px-12">
+          <div className="lg:w-1/3">
+            <h2 id="workspace-title" className="mt-1 max-w-lg text-balance text-2xl font-bold leading-tight tracking-tight sm:text-3xl">
+              One legal issue. Every tool you need to move it forward.
+            </h2>
             <button
               onClick={() => onOpenSearch()}
-              className="lawpex-focus-ring inline-flex h-[52px] w-fit items-center gap-3 rounded-md bg-[#181411] px-5 text-sm font-bold text-white hover:bg-[#332b23]"
+              className="lawpex-focus-ring mt-1 inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-semibold hover:underline"
             >
-              Open Universal Legal Search
-              <ArrowRight className="h-4 w-4 text-[#f7c915]" />
+              Open Universal Legal Search <ArrowRight aria-hidden="true" className="size-4" />
             </button>
           </div>
-
-          <div className="mt-10 grid grid-cols-1 gap-3 md:grid-cols-4">
-          {MODULES.map((item, index) => {
-            const Icon = item.icon;
-            const accentColor = item.tone === 'sky' ? 'text-sky-800' : 'text-[#181411]';
-            return (
-              <button
-                key={item.id}
-                onClick={() => setActiveTab(item.id)}
-                data-lawpex-reveal="module-card"
-                className={moduleClass(item.tone, index)}
-              >
-                <div className="absolute right-4 top-4 text-4xl font-bold leading-none opacity-[0.08]">
-                  {String(index + 1).padStart(2, '0')}
-                </div>
-                <div className="flex items-start justify-between gap-4">
-                  <span className={`flex h-11 w-11 items-center justify-center rounded-md border border-[#181411]/10 bg-white/82 ${accentColor}`}>
-                    <Icon className="h-5 w-5" />
-                  </span>
-                  <ArrowRight className="h-4 w-4 opacity-40 transition group-hover:translate-x-1 group-hover:opacity-100" />
-                </div>
-                <h3 className={`${index === 0 ? 'mt-auto pt-12 text-2xl sm:text-3xl' : 'mt-5 text-lg'} font-bold leading-tight`}>{item.title}</h3>
-                <p className={`${index === 0 ? 'text-sm sm:text-base' : 'text-sm'} mt-2 max-w-md leading-6 text-neutral-700`}>
-                  {item.desc}
-                </p>
-              </button>
-            );
-          })}
+          <div className="mt-3 min-w-0 flex-1 lg:mt-0">
+            <ul id="workspace-tools" className="flex flex-col gap-2">
+              {MODULES.slice(0, expanded ? MODULES.length : 4).map(({ id, title, description, illustration, color }) => (
+                <li key={id}>
+                  <button
+                    onClick={() => setActiveTab(id)}
+                    className={`lawpex-focus-ring group flex w-full items-start gap-3 rounded-lg px-4 py-3 text-left sm:py-4 ${color}`}
+                  >
+                    <CardIllustration name={illustration} className="w-[clamp(4.8rem,21vw,6.75rem)] shrink-0 self-center" />
+                    <span className="min-w-0">
+                      <span className="block text-[1.065rem] font-medium leading-snug group-hover:underline">{title}</span>
+                      <span className="mt-0.5 block text-[0.9375rem] leading-snug text-stone-700">{description}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button type="button" aria-expanded={expanded} aria-controls="workspace-tools" onClick={() => setExpanded(!expanded)}
+              className="lawpex-focus-ring mt-2 inline-flex min-h-11 items-center gap-2 rounded-sm font-semibold hover:underline">
+              {expanded ? 'View less' : 'View more'}<ChevronDown aria-hidden="true" className={`size-4 ${expanded ? 'rotate-180' : ''}`} />
+            </button>
           </div>
         </div>
       </section>
@@ -195,9 +162,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ setActiveTab, onOpenSearch, 
         <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
           <div className="grid gap-8 lg:grid-cols-[0.72fr_1.28fr] lg:gap-14">
           <div>
-            <p className="text-xs font-bold uppercase text-sky-800">
-              Latest structured report
-            </p>
             <h2 className="mt-3 text-3xl font-bold leading-tight sm:text-4xl">Latest Case Laws</h2>
             <p className="mt-4 max-w-md text-base leading-7 text-neutral-700">
               Open a judgment for principles of law, ratio decidendi and full text, then carry the
@@ -256,18 +220,37 @@ export const HomeView: React.FC<HomeViewProps> = ({ setActiveTab, onOpenSearch, 
 
       <TestimonialsSection />
 
-      <section className="border-t border-[#181411]/10 bg-white py-16 sm:py-20">
+      <LandmarkCaseShelf />
+
+      <section id="about" aria-labelledby="about-heading" className="scroll-mt-16 bg-[#eaf3ee] py-8 text-[#182b25] sm:py-12">
+        <div className="mx-auto grid max-w-7xl items-center gap-5 px-5 sm:px-8 md:grid-cols-2 md:gap-12 lg:px-12">
+          <div>
+            <h2 id="about-heading" className="text-3xl font-bold tracking-tight sm:text-4xl">About LAWPEX</h2>
+            <p className="mt-3 max-w-md text-base leading-relaxed">LAWPEX brings Nigerian case reports, court rules and drafting tools together for lawyers preparing for court.</p>
+            <Link to="/about" className="lawpex-focus-ring mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#f7c915] px-5 text-sm font-bold text-[#181411] hover:bg-yellow-300">
+              Read more <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
+          </div>
+          <img src="/media/about-chambers.webp" alt="Two lawyers reviewing a case report together in chambers" loading="lazy" width="1200" height="800"
+            className="aspect-[2/1] w-full rounded-2xl object-cover" />
+        </div>
+      </section>
+
+      <section aria-labelledby="faq-heading" className="bg-white py-8 sm:py-12">
         <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-5 sm:px-8 lg:grid-cols-[0.72fr_1.28fr] lg:px-12">
         <div>
-          <p className="text-xs font-bold uppercase text-[#8a5f05]">Answers</p>
-          <h2 className="mt-3 max-w-md text-3xl font-bold leading-tight text-[#181411]">
-            Questions counsel usually ask first.
+          <h2 id="faq-heading" className="mt-3 max-w-md text-3xl font-bold leading-tight text-[#181411]">
+            FAQ
           </h2>
         </div>
         <div className="border-t border-[#181411]/15">
-          {FAQS.map((faq) => (
-            <FaqItem key={faq.q} q={faq.q} a={faq.a} />
-          ))}
+          <div id="faq-questions">
+            {FAQS.slice(0, moreFaqs ? FAQS.length : 4).map(faq => <FaqItem key={faq.q} {...faq} />)}
+          </div>
+          <button type="button" aria-expanded={moreFaqs} aria-controls="faq-questions" onClick={() => setMoreFaqs(!moreFaqs)}
+            className="lawpex-focus-ring mx-auto mt-4 flex min-h-11 items-center gap-2 rounded-full bg-[#f7c915] px-6 text-sm font-semibold text-[#181411] hover:bg-yellow-300">
+            {moreFaqs ? 'View less' : 'View more'}<ChevronDown aria-hidden="true" className={`size-4 ${moreFaqs ? 'rotate-180' : ''}`} />
+          </button>
         </div>
         </div>
       </section>

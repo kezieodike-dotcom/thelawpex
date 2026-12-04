@@ -1,6 +1,16 @@
+import { ModuleHeader } from '../ModuleHeader';
+import { CardIllustration } from '../LibraryCard';
 import React, { useState } from 'react';
 import { GraduationCap, BookOpen, CheckCircle2, Trophy, Clock, Award, HelpCircle } from 'lucide-react';
 import { BAR_EXAM_COURSES } from '../../data/legalData';
+
+const courseArt: Record<string, string> = {
+  'nls-civil': 'supreme-scales',
+  'nls-criminal': 'criminal-law',
+  'nls-corporate': 'corporate',
+  'nls-property': 'property',
+  'nls-ethics': 'ethics',
+};
 
 export const LearningCentreView: React.FC = () => {
   const [selectedCourse, setSelectedCourse] = useState(BAR_EXAM_COURSES[0]);
@@ -9,14 +19,10 @@ export const LearningCentreView: React.FC = () => {
   const [showResult, setShowResult] = useState(false);
 
   return (
-    <div className="bg-white text-neutral-900 min-h-screen py-8">
+    <div className="bg-white text-neutral-900 min-h-screen pb-8">
+      <ModuleHeader title="Nigerian Law School & Bar Exam Learning Centre" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="lawpex-module-hero bg-yellow-100 border border-yellow-400/70 rounded-2xl p-6 sm:p-8 mb-8 shadow-xl">
-          <span className="bg-yellow-400 text-neutral-950 text-[10px] font-black px-2.5 py-0.5 rounded uppercase">
-            MODULE 12
-          </span>
-          <h1 className="text-2xl sm:text-4xl font-black font-serif text-neutral-900 mt-2">Nigerian Law School & Bar Exam Learning Centre</h1>
+        <div className="mb-6 pt-5 sm:mb-8 sm:pt-7">
           <p className="text-xs sm:text-sm text-neutral-700 max-w-3xl mt-1">
             Comprehensive Bar Final exam preparation suite: Civil Litigation, Criminal Litigation, Corporate Law, Property Law, and Professional Ethics with 10+ years of Past Questions & Interactive MCQ Quizzes.
           </p>
@@ -42,13 +48,13 @@ export const LearningCentreView: React.FC = () => {
                     : 'bg-yellow-100 text-neutral-700 border-neutral-200 hover:border-neutral-300'
                 }`}
               >
-                <div className="flex justify-between items-start">
-                  <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded ${selectedCourse.id === crs.id ? 'bg-white text-yellow-700' : 'bg-yellow-100 text-neutral-600'}`}>
-                    BAR FINAL
-                  </span>
-                  <span className="text-[10px] font-mono">{crs.pastQuestionYears}</span>
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <span className="text-xs text-neutral-700">{crs.pastQuestionYears}</span>
+                    <h3 className="mt-1 font-serif font-bold">{crs.title}</h3>
+                  </div>
+                  <CardIllustration name={courseArt[crs.id] ?? 'learning'} className="w-16 shrink-0" />
                 </div>
-                <h3 className="text-sm font-bold font-serif mt-2">{crs.title}</h3>
                 <p className={`text-[11px] line-clamp-2 mt-1 ${selectedCourse.id === crs.id ? 'text-neutral-900 font-medium' : 'text-neutral-600'}`}>
                   {crs.description}
                 </p>

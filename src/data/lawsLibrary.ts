@@ -29,6 +29,10 @@ export interface FederalLawEntry {
   fullTextId?: string;
 }
 
+export function federalLawCitation({ citation, year }: FederalLawEntry) {
+  return citation.match(/\b\d{4}\b/g)?.includes(String(year)) ? citation : `${citation} · ${year}`;
+}
+
 export type FederalLawCategory =
   | 'Constitution & Courts'
   | 'Criminal Law & Justice'

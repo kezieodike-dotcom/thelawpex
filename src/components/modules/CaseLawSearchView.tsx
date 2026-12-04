@@ -1,6 +1,8 @@
+import { ModuleHeader } from '../ModuleHeader';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
-import { Search, ChevronRight, ArrowDown, Award, Library, X } from 'lucide-react';
+import { Search, ChevronRight, ArrowDown, Award, X } from 'lucide-react';
 import caseCatalog from '../../data/caseCatalog.json';
 import { usePublishedCases } from '../../lib/publishedCases';
 import { searchCaseLaws, type CaseSearchDocument } from '../../lib/caseSearch';
@@ -8,9 +10,6 @@ import { LandmarkSearchPrompt } from '../LandmarkSearchPrompt';
 
 type SearchCase = CaseSearchDocument & { isLandmark?: boolean };
 const RECENT_CASE_COUNT = 13;
-const CASE_PAGE_BG =
-  'bg-[radial-gradient(circle_at_12%_0%,rgba(250,204,21,0.22),transparent_30rem),linear-gradient(180deg,#fffdf6,#ffffff_24rem)]';
-
 const courtLabel = (court: string): string =>
   court === 'Supreme Court of Nigeria' ? 'Supreme Court' : court;
 
@@ -29,6 +28,20 @@ export const CaseLawSearchView: React.FC = () => {
   const [activeSuggestionId, setActiveSuggestionId] = useState<string | null>(null);
   const searchRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [shortcutHost, setShortcutHost] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const input = inputRef.current;
+    const host = document.getElementById('navbar-page-action');
+    const header = host?.closest('header');
+    if (!input || !host || !header) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setShortcutHost(entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? 0) ? host : null);
+    }, { rootMargin: `-${header.offsetHeight}px 0px 0px 0px` });
+    observer.observe(input);
+    return () => observer.disconnect();
+  }, []);
+
   const suggestionsRef = useRef<HTMLDivElement>(null);
   const resultsRef = useRef<HTMLElement>(null);
   const navigate = useNavigate();
@@ -142,96 +155,97 @@ export const CaseLawSearchView: React.FC = () => {
   };
 
   return (
-    <div className={`${CASE_PAGE_BG} min-h-screen py-7 text-neutral-900 sm:py-12`}>
+    <div className="min-h-screen bg-[#fffdf6] pb-8 text-neutral-900 sm:pb-12">
+      {shortcutHost && createPortal(
+        <button
+          type="button"
+          aria-label="Search case law"
+          aria-controls="case-law-search"
+          onClick={(event) => {
+            event.stopPropagation();
+            inputRef.current?.focus({ preventScroll: true });
+            inputRef.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+            setSuggestionsOpen(true);
+          }}
+          className="lawpex-focus-ring grid size-11 place-items-center rounded-full text-stone-800 hover:bg-stone-100"
+        >
+          <Search aria-hidden="true" className="size-5" />
+        </button>,
+        shortcutHost,
+      )}
+      <ModuleHeader title="Search Nigerian Case Laws" />
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div ref={searchRef}>
-          <header className="lawpex-module-hero lawpex-case-motion rounded-2xl border-b border-amber-200 p-4 sm:p-8">
-            <div className="max-w-4xl">
-              <span className="inline-flex items-center bg-[#facc15] px-3 py-1.5 text-xs font-black uppercase text-neutral-950">
-                Unified Nigerian law reports
-              </span>
-              <h1 className="mt-4 text-3xl font-bold leading-tight text-neutral-950 sm:text-5xl">
-                Search Nigerian Case Laws
-              </h1>
-              <p className="mt-3 max-w-3xl text-sm leading-6 text-neutral-700 sm:text-base sm:leading-7">
-                Find the authority you need by party, citation, keyword, legal principle or ratio decidendi.
-              </p>
-              <div className="mt-4 inline-flex items-center gap-2.5 rounded-lg border border-amber-200 bg-white/90 px-3 py-2 text-sm text-neutral-700 shadow-sm sm:px-4">
-                <Library aria-hidden="true" className="h-4 w-4 shrink-0 text-amber-700" />
-                <span className="tabular-nums">
-                  <strong className="font-black text-neutral-950">{totalCaseCount}</strong>{' '}
-                  verified {totalCaseCount === 1 ? 'case report' : 'case reports'} in the library
-                </span>
+        <div ref={searchRef} className="pt-5 sm:pt-7">
+          <p className="text-sm font-semibold text-stone-800">
+            Unified Nigerian law reports <span aria-hidden="true">·</span>{' '}
+            <span className="whitespace-nowrap font-normal text-stone-600">{totalCaseCount} verified {totalCaseCount === 1 ? 'case report' : 'case reports'}</span>
+          </p>
+          <p className="mt-1 text-sm text-stone-600">Search by party, citation, keyword, legal principle or ratio decidendi.</p>
+          <form className="lawpex-no-reveal mt-4" onSubmit={handleSubmit} role="search">
+            <label htmlFor="case-law-search" className="sr-only">
+              Search the case library
+            </label>
+            <div className="flex h-14 items-center gap-1 rounded-xl border border-stone-300 bg-white py-1.5 pr-1.5 pl-3 focus-within:ring-2 focus-within:ring-amber-400 sm:gap-2">
+              <div className="relative h-full min-w-0 flex-1">
+                <input
+                  ref={inputRef}
+                  id="case-law-search"
+                  type="text"
+                  inputMode="search"
+                  value={query}
+                  onChange={(event) => {
+                    setQuery(event.target.value);
+                    setSuggestionsOpen(true);
+                    setActiveSuggestionId(null);
+                  }}
+                  onFocus={() => {
+                    setSearchFocused(true);
+                    setSuggestionsOpen(true);
+                  }}
+                  onBlur={() => setSearchFocused(false)}
+                  onKeyDown={handleSearchKeyDown}
+                  placeholder={showLandmarkPrompt ? '' : 'Party, citation or keyword'}
+                  autoComplete="off"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded={showSuggestions}
+                  aria-controls={showSuggestions ? 'case-law-suggestions' : undefined}
+                  aria-activedescendant={showSuggestions && activeSuggestion >= 0 ? `case-suggestion-${activeSuggestion}` : undefined}
+                  className="h-full w-full min-w-0 bg-transparent px-1 text-base font-semibold text-neutral-950 outline-none placeholder:font-normal placeholder:text-neutral-500"
+                />
+                <LandmarkSearchPrompt
+                  visible={showLandmarkPrompt}
+                  testId="case-search-landmark-prompt"
+                  className="absolute inset-0 px-1 text-sm font-medium text-neutral-500 sm:text-base"
+                />
               </div>
-            </div>
-
-            <form className="lawpex-no-reveal mt-5" onSubmit={handleSubmit} role="search">
-              <label htmlFor="case-law-search" className="mb-2 block text-sm font-black text-neutral-800">
-                Search the case library
-              </label>
-              <div className="flex h-14 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-1.5 focus-within:ring-2 focus-within:ring-amber-400 sm:gap-2">
-                <Search aria-hidden="true" className="ml-1 h-5 w-5 shrink-0 text-amber-700 sm:ml-2" />
-                <div className="relative h-full min-w-0 flex-1">
-                  <input
-                    ref={inputRef}
-                    id="case-law-search"
-                    type="text"
-                    inputMode="search"
-                    value={query}
-                    onChange={(event) => {
-                      setQuery(event.target.value);
-                      setSuggestionsOpen(true);
-                      setActiveSuggestionId(null);
-                    }}
-                    onFocus={() => {
-                      setSearchFocused(true);
-                      setSuggestionsOpen(true);
-                    }}
-                    onBlur={() => setSearchFocused(false)}
-                    onKeyDown={handleSearchKeyDown}
-                    placeholder={showLandmarkPrompt ? '' : 'Party, citation or keyword'}
-                    autoComplete="off"
-                    role="combobox"
-                    aria-autocomplete="list"
-                    aria-expanded={showSuggestions}
-                    aria-controls={showSuggestions ? 'case-law-suggestions' : undefined}
-                    aria-activedescendant={showSuggestions && activeSuggestion >= 0 ? `case-suggestion-${activeSuggestion}` : undefined}
-                    className="h-full w-full min-w-0 bg-transparent px-1 text-base font-semibold text-neutral-950 outline-none placeholder:font-normal placeholder:text-neutral-500"
-                  />
-                  <LandmarkSearchPrompt
-                    visible={showLandmarkPrompt}
-                    testId="case-search-landmark-prompt"
-                    className="absolute inset-0 px-1 text-sm font-medium text-neutral-500 sm:text-base"
-                  />
-                </div>
-                {query && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuery('');
-                      closeSuggestions();
-                      inputRef.current?.focus();
-                    }}
-                    className="lawpex-focus-ring flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-neutral-600 hover:bg-neutral-100 hover:text-neutral-950"
-                    aria-label="Clear case search"
-                    title="Clear search"
-                  >
-                    <X className="h-5 w-5" />
-                  </button>
-                )}
+              {query && (
                 <button
-                  type="submit"
-                  disabled={!results.length || !trimmedQuery}
-                  className="lawpex-focus-ring flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-[#facc15] text-neutral-950 transition-colors hover:bg-[#eab308] disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500"
-                  aria-label="Open first matching case"
-                  title="Open first matching case"
+                  type="button"
+                  onClick={() => {
+                    setQuery('');
+                    closeSuggestions();
+                    inputRef.current?.focus();
+                  }}
+                  className="lawpex-focus-ring flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-neutral-600 hover:bg-neutral-100 hover:text-neutral-950"
+                  aria-label="Clear case search"
+                  title="Clear search"
                 >
-                  <Search className="h-5 w-5" />
+                  <X className="h-5 w-5" />
                 </button>
+              )}
+              <button
+                type="submit"
+                disabled={!results.length || !trimmedQuery}
+                className="lawpex-focus-ring flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-[#facc15] text-neutral-950 transition-colors hover:bg-[#eab308] disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500"
+                aria-label="Open first matching case"
+                title="Open first matching case"
+              >
+                <Search className="h-5 w-5" />
+              </button>
 
-              </div>
-            </form>
-          </header>
+            </div>
+          </form>
 
           {showSuggestions && (
             <div className="lawpex-no-reveal mt-3 rounded-lg border border-amber-200 bg-white shadow-sm">

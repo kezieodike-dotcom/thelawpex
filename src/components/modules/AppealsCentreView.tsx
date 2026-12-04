@@ -1,247 +1,130 @@
-import React, { useState } from 'react';
-import { Clock, CheckCircle2, Scale, FileText, Info, ArrowRight } from 'lucide-react';
+import { ModuleHeader } from '../ModuleHeader';
+import { useState } from 'react';
+import { ArrowRight, ChevronDown, Clock } from 'lucide-react';
 import { APPEAL_LADDERS, APPEAL_RIGHTS } from '../../data/appeals';
-import { DraftResourceCard } from '../DraftResourceCard';
 import { DocumentActions } from '../DocumentActions';
-import { buildWordList, buildWordSection } from '../../lib/copyToWord';
+import { buildWordDraft, buildWordList, buildWordSection } from '../../lib/copyToWord';
 
 interface AppealsCentreViewProps {
   setActiveTab: (tab: string) => void;
 }
 
-type Selection = { kind: 'right'; id: string } | { kind: 'ladder'; id: string };
+const topicGroups = [
+  { label: 'Right to appeal', topics: APPEAL_RIGHTS },
+  { label: 'Appeal routes and drafts', topics: APPEAL_LADDERS },
+];
 
-export const AppealsCentreView: React.FC<AppealsCentreViewProps> = ({ setActiveTab }) => {
-  const [selection, setSelection] = useState<Selection>({ kind: 'right', id: APPEAL_RIGHTS[0].id });
+function GuidanceList({ title, items }: { title: string; items: string[] }) {
+  return (
+    <section>
+      <h3 className="font-semibold text-[#173f38]">{title}</h3>
+      <ul className="mt-2 list-disc space-y-2 pl-5 marker:text-[#608675]">
+        {items.map(item => <li key={item} className="pl-1">{item}</li>)}
+      </ul>
+    </section>
+  );
+}
+
+export function AppealsCentreView({ setActiveTab }: AppealsCentreViewProps) {
+  const [selectedId, setSelectedId] = useState(APPEAL_RIGHTS[0].id);
+  const right = APPEAL_RIGHTS.find(item => item.id === selectedId);
+  const ladder = APPEAL_LADDERS.find(item => item.id === selectedId);
+  const topic = right ?? ladder;
+  if (!topic) return null;
 
   return (
-    <div className="bg-white text-neutral-900 min-h-screen py-8">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="lawpex-module-hero bg-yellow-100 border border-yellow-400/70 rounded-2xl p-6 sm:p-8 mb-8 shadow-xl">
-          <span className="bg-yellow-400 text-neutral-950 text-[10px] font-black px-2.5 py-0.5 rounded uppercase">
-            Module 5
-          </span>
-          <h1 className="text-2xl sm:text-4xl font-black font-serif text-neutral-900 mt-2">Appeals</h1>
-          <p className="text-xs sm:text-sm text-neutral-700 max-w-3xl mt-1 leading-relaxed">
-            Where the right of appeal comes from, when it is exercisable as of right and when leave
-            must first be obtained — with sample appeal processes for every rung of the ladder, from
-            the Magistrate Court to the Supreme Court.
-          </p>
-        </div>
+    <div className="min-h-screen bg-[#fffefa] text-[#26332e]">
+      <ModuleHeader title="Appeals" />
+      <div className="mx-auto max-w-6xl px-5 pb-12 sm:px-8 lg:px-12">
+        <p className="max-w-prose pt-5 text-sm leading-relaxed text-stone-700 sm:pt-7">Rights of appeal, filing time limits and sample court processes.</p>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Navigation */}
-          <div className="space-y-5">
-            <div className="space-y-2">
-              <h2 className="text-xs font-bold text-yellow-700 uppercase tracking-wider mb-2">
-                The right to appeal
-              </h2>
-              {APPEAL_RIGHTS.map((right) => {
-                const isActive = selection.kind === 'right' && selection.id === right.id;
-                return (
-                  <button
-                    key={right.id}
-                    onClick={() => setSelection({ kind: 'right', id: right.id })}
-                    className={`w-full text-left p-3.5 rounded-xl border transition flex items-start gap-3 ${
-                      isActive
-                        ? 'bg-yellow-400 text-neutral-950 border-yellow-400 font-bold shadow-lg shadow-yellow-500/25'
-                        : 'bg-yellow-100 text-neutral-700 border-neutral-200 hover:border-yellow-500/80'
-                    }`}
-                  >
-                    <Scale
-                      className={`w-4 h-4 shrink-0 mt-0.5 ${isActive ? 'text-neutral-950' : 'text-yellow-700'}`}
-                    />
-                    <span className="text-xs leading-snug">{right.title}</span>
-                  </button>
-                );
-              })}
+        <div className="pt-5 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-12 lg:pt-7">
+          <nav aria-label="Appeal topics" className="mb-6 lg:sticky lg:top-20 lg:mb-0 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto">
+            <label className="block lg:hidden">
+              <span className="text-sm font-semibold">Choose a topic</span>
+              <select className="lawpex-focus-ring mt-1 block min-h-11 w-full rounded-lg bg-[#eaf0e9] px-3 text-base"
+                value={selectedId} onChange={event => setSelectedId(event.target.value)}>
+                {topicGroups.map(group => (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.topics.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+            <div className="hidden space-y-5 lg:block">
+              {topicGroups.map(group => (
+                <div key={group.label}>
+                  <h2 className="mb-1 px-3 text-sm font-bold text-[#173f38]">{group.label}</h2>
+                  {group.topics.map(item => (
+                    <button key={item.id} type="button" aria-current={item.id === selectedId ? 'true' : undefined}
+                      onClick={() => setSelectedId(item.id)}
+                      className="lawpex-focus-ring block w-full rounded-md px-3 py-2 text-left text-sm leading-snug hover:bg-[#eff3ec] aria-current:bg-[#e2ede4] aria-current:font-semibold">
+                      {item.title}
+                    </button>
+                  ))}
+                </div>
+              ))}
             </div>
+          </nav>
 
-            <div className="space-y-2">
-              <h2 className="text-xs font-bold text-yellow-700 uppercase tracking-wider mb-2">
-                Sample appeal drafts
-              </h2>
-              {APPEAL_LADDERS.map((ladder) => {
-                const isActive = selection.kind === 'ladder' && selection.id === ladder.id;
-                return (
-                  <button
-                    key={ladder.id}
-                    onClick={() => setSelection({ kind: 'ladder', id: ladder.id })}
-                    className={`w-full text-left p-3.5 rounded-xl border transition ${
-                      isActive
-                        ? 'bg-yellow-400 text-neutral-950 border-yellow-400 font-bold shadow-lg shadow-yellow-500/25'
-                        : 'bg-yellow-100 text-neutral-700 border-neutral-200 hover:border-yellow-500/80'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 text-[11px] leading-snug">
-                      <span>{ladder.fromCourt}</span>
-                      <ArrowRight
-                        className={`w-3 h-3 shrink-0 ${isActive ? 'text-neutral-950' : 'text-yellow-700'}`}
-                      />
-                      <span>{ladder.toCourt}</span>
-                    </div>
-                    <p
-                      className={`text-[10px] mt-1 ${isActive ? 'text-neutral-800' : 'text-neutral-500'}`}
-                    >
-                      {ladder.drafts.length} sample processes
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
+          <article key={selectedId} aria-labelledby="appeal-title" className="min-w-0 max-w-[70ch] space-y-5 text-[1rem] leading-[1.6]">
+            <header>
+              <h2 id="appeal-title" className="font-serif text-[1.65rem] font-bold leading-tight tracking-tight text-[#173f38] sm:text-[2rem]">{topic.title}</h2>
+              <p className="mt-1.5 text-sm font-medium text-[#597065]">{right?.constitutionalBasis ?? `${ladder?.fromCourt} → ${ladder?.toCourt}`}</p>
+              <p className="mt-3">{topic.summary}</p>
+            </header>
 
-            <button
-              onClick={() => setActiveTab('drafts')}
-              className="w-full bg-yellow-100 hover:bg-yellow-200 border border-yellow-400/70 text-neutral-900 text-xs font-bold px-4 py-3 rounded-xl transition"
-            >
-              Open the full draft library
-            </button>
-          </div>
+            {ladder?.note && <p className="font-medium text-[#384d43]">{ladder.note}</p>}
 
-          {/* Detail */}
-          <div className="lg:col-span-2">
-            {selection.kind === 'right' ? (
-              <RightPanel id={selection.id} />
-            ) : (
-              <LadderPanel id={selection.id} />
+            <section className="rounded-lg bg-[#f5efdc] px-4 py-3">
+              <h3 className="flex items-center gap-2 font-semibold"><Clock aria-hidden="true" className="size-4" />Time limit</h3>
+              <p className="mt-1">{topic.timeframe}</p>
+            </section>
+
+            {right && (
+              <>
+                <GuidanceList title="When it applies" items={right.whenItApplies} />
+                <GuidanceList title="Practice notes" items={right.practiceNotes} />
+                <DocumentActions
+                  html={[
+                    buildWordSection(right.title, right.constitutionalBasis, [right.summary, right.timeframe]),
+                    buildWordList('When it applies', '', right.whenItApplies),
+                    buildWordList('Practice notes', '', right.practiceNotes),
+                  ].join('')}
+                  filename={right.title} hint=""
+                />
+              </>
             )}
-          </div>
+            {ladder && (
+              <>
+                <GuidanceList title="What this appeal requires" items={ladder.requirements} />
+                <section>
+                  <h3 className="mb-1 font-semibold text-[#173f38]">Sample appeal drafts ({ladder.drafts.length})</h3>
+                  {ladder.drafts.map(draft => (
+                    <details key={draft.id} className="group border-b border-[#d9e0d8]">
+                      <summary className="lawpex-focus-ring flex cursor-pointer list-none items-start justify-between gap-3 py-3 [&::-webkit-details-marker]:hidden">
+                        <span>
+                          <span className="block font-medium">{draft.title}</span>
+                          <span className="mt-1 block text-sm text-[#515d56]">{draft.description}</span>
+                        </span>
+                        <ChevronDown aria-hidden="true" className="mt-1 size-4 shrink-0 group-open:rotate-180" />
+                      </summary>
+                      <pre className="mb-3 whitespace-pre-wrap break-words rounded-md bg-[#f1f3ec] p-4 font-mono text-sm">{draft.sampleText}</pre>
+                      <DocumentActions html={buildWordDraft(draft.title, ladder.title, draft.sampleText)}
+                        filename={draft.title} hint="Replace the bracketed placeholders in Word." className="pb-4" />
+                    </details>
+                  ))}
+                </section>
+              </>
+            )}
+
+            <button type="button" onClick={() => setActiveTab('drafts')}
+              className="lawpex-focus-ring inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#24594c] hover:underline">
+              Open the full draft library <ArrowRight aria-hidden="true" className="size-4" />
+            </button>
+          </article>
         </div>
       </div>
     </div>
   );
-};
-
-const RightPanel: React.FC<{ id: string }> = ({ id }) => {
-  const right = APPEAL_RIGHTS.find((item) => item.id === id) ?? APPEAL_RIGHTS[0];
-
-  return (
-    <div className="bg-yellow-100 border border-neutral-200 rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
-      <div className="border-b border-neutral-200 pb-4">
-        <span className="text-[10px] text-yellow-700 font-bold uppercase tracking-wider">
-          {right.constitutionalBasis}
-        </span>
-        <h2 className="text-2xl font-black font-serif text-neutral-900 mt-1">{right.title}</h2>
-        <p className="text-xs text-neutral-700 mt-2 leading-relaxed">{right.summary}</p>
-      </div>
-
-      <div className="bg-white border-2 border-yellow-500/70 p-4 rounded-xl flex items-start gap-3">
-        <Clock className="w-5 h-5 text-yellow-700 shrink-0 mt-0.5" />
-        <div>
-          <h3 className="text-xs font-bold text-yellow-700 uppercase">Time</h3>
-          <p className="text-xs text-neutral-800 mt-0.5 leading-relaxed">{right.timeframe}</p>
-        </div>
-      </div>
-
-      <div>
-        <h3 className="text-xs font-bold text-yellow-700 uppercase tracking-wider mb-3">
-          When it applies
-        </h3>
-        <ul className="space-y-2">
-          {right.whenItApplies.map((item, index) => (
-            <li
-              key={index}
-              className="bg-white border border-neutral-200 rounded-xl p-3 flex items-start gap-2.5 text-xs text-neutral-800 leading-relaxed"
-            >
-              <CheckCircle2 className="w-4 h-4 text-yellow-700 shrink-0 mt-0.5" />
-              <span>{item}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div>
-        <h3 className="text-xs font-bold text-yellow-700 uppercase tracking-wider mb-3">
-          Practice notes
-        </h3>
-        <ul className="space-y-2">
-          {right.practiceNotes.map((note, index) => (
-            <li
-              key={index}
-              className="bg-white border border-neutral-200 rounded-xl p-3 flex items-start gap-2.5 text-xs text-neutral-700 leading-relaxed"
-            >
-              <Info className="w-4 h-4 text-yellow-700 shrink-0 mt-0.5" />
-              <span>{note}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <DocumentActions
-        html={[
-          buildWordSection(right.title, right.constitutionalBasis, [right.summary, right.timeframe]),
-          buildWordList('When it applies', '', right.whenItApplies),
-          buildWordList('Practice notes', '', right.practiceNotes),
-        ].join('')}
-        filename={right.title}
-        hint="Copy this note on the right of appeal to MS Word."
-      />
-    </div>
-  );
-};
-
-const LadderPanel: React.FC<{ id: string }> = ({ id }) => {
-  const ladder = APPEAL_LADDERS.find((item) => item.id === id) ?? APPEAL_LADDERS[0];
-
-  return (
-    <div className="bg-yellow-100 border border-neutral-200 rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
-      <div className="border-b border-neutral-200 pb-4">
-        <span className="text-[10px] text-yellow-700 font-bold uppercase tracking-wider">
-          {ladder.fromCourt} → {ladder.toCourt}
-        </span>
-        <h2 className="text-2xl font-black font-serif text-neutral-900 mt-1">{ladder.title}</h2>
-        <p className="text-xs text-neutral-700 mt-2 leading-relaxed">{ladder.summary}</p>
-      </div>
-
-      {ladder.note && (
-        <div className="bg-yellow-400/20 border border-yellow-500/70 rounded-xl p-4 flex items-start gap-3">
-          <Info className="w-4 h-4 text-yellow-700 shrink-0 mt-0.5" />
-          <p className="text-xs text-yellow-100 leading-relaxed">{ladder.note}</p>
-        </div>
-      )}
-
-      <div className="bg-white border-2 border-yellow-500/70 p-4 rounded-xl flex items-start gap-3">
-        <Clock className="w-5 h-5 text-yellow-700 shrink-0 mt-0.5" />
-        <div>
-          <h3 className="text-xs font-bold text-yellow-700 uppercase">Statutory timeframe</h3>
-          <p className="text-xs text-neutral-800 mt-0.5 leading-relaxed">{ladder.timeframe}</p>
-        </div>
-      </div>
-
-      <div>
-        <h3 className="text-xs font-bold text-yellow-700 uppercase tracking-wider mb-3">
-          What this appeal requires
-        </h3>
-        <ul className="space-y-2">
-          {ladder.requirements.map((item, index) => (
-            <li
-              key={index}
-              className="bg-white border border-neutral-200 rounded-xl p-3 flex items-start gap-2.5 text-xs text-neutral-800 leading-relaxed"
-            >
-              <CheckCircle2 className="w-4 h-4 text-yellow-700 shrink-0 mt-0.5" />
-              <span>{item}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div>
-        <h3 className="text-xs font-bold text-yellow-700 uppercase tracking-wider mb-3 flex items-center gap-2">
-          <FileText className="w-4 h-4" />
-          Sample appeal drafts
-        </h3>
-        <div className="space-y-3">
-          {ladder.drafts.map((draft) => (
-            <DraftResourceCard
-              key={draft.id}
-              draft={draft}
-              eyebrow={`${ladder.fromCourt} → ${ladder.toCourt}`}
-              wordSubtitle={ladder.title}
-            />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-};
+}

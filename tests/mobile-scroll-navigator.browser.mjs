@@ -147,7 +147,7 @@ try {
   assert.match(await slider.getAttribute('aria-valuetext'), /Page \d+ of \d+/);
   await page.mouse.up();
   const lawNav = await slider.boundingBox();
-  const ai = await page.getByRole('link', { name: 'Open the Ai Draft Wizard', exact: true }).boundingBox();
+  const ai = await page.getByRole('button', { name: 'Open AI chat', exact: true }).boundingBox();
   assert.ok(lawNav.y + lawNav.height <= ai.y - 8);
   const edges = await page.locator('[data-page-number] p').evaluateAll(elements => elements.map(element => element.getBoundingClientRect()).filter(rect => rect.top < innerHeight && rect.bottom > 64).map(rect => rect.right));
   assert.ok(edges.length && Math.max(...edges) <= lawNav.x, 'fits law reader margin');

@@ -33,7 +33,7 @@ try {
   await publicPage.getByLabel('Search the case library', { exact: true }).fill('Shared publishing browser');
   await publicPage.getByRole('link', { name: /Shared publishing browser verification/ }).first().waitFor();
   await publicPage.keyboard.press('Control+k');
-  await publicPage.getByPlaceholder('Search all LAWPEX resources: cases, statutes, rules, affidavits, videos, articles...').fill('Shared publishing browser');
+  await publicPage.getByRole('textbox', { name: 'Search all LAWPEX resources' }).fill('Shared publishing browser');
   await publicPage.getByRole('button', { name: /Shared publishing browser verification/ }).first().waitFor();
   await page.getByLabel('Case title', { exact: true }).fill('Withdrawn edited case');
   await saved();
