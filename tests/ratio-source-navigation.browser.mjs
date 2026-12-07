@@ -31,7 +31,7 @@ try {
   );
 
   await page.getByRole('button', { name: 'Open source passage' }).click();
-  const selector = '[data-case-report-id="case-031"] [data-report-page-number="14"] [data-paragraph-label="C"]';
+  const selector = '[data-case-report-id="case-031"] [data-report-page-number="13"] [data-paragraph-label="F"]';
   await page.locator(selector).waitFor();
   await page.waitForFunction((targetSelector) => {
     const target = document.querySelector(targetSelector);
@@ -39,8 +39,8 @@ try {
     const box = target.getBoundingClientRect();
     return box.top >= 0 && box.top < innerHeight * 0.75;
   }, selector);
-  await page.waitForFunction(() => /Page\s+14\s+of/i.test(document.querySelector('[data-report-page-tracker]')?.textContent ?? ''));
-  assert.match(await page.locator('[data-report-page-tracker]').innerText(), /Page\s+14\s+of/i);
+  await page.waitForFunction(() => /Page\s+13\s+of/i.test(document.querySelector('[data-report-page-tracker]')?.textContent ?? ''));
+  assert.match(await page.locator('[data-report-page-tracker]').innerText(), /Page\s+13\s+of/i);
 
   await page.goto(`${process.env.TEST_BASE_URL || 'http://127.0.0.1:3000'}/case-law/case/case-001`, {
     waitUntil: 'domcontentloaded',

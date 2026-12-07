@@ -68,6 +68,8 @@ export function sampleRecord(): AdminCaseRecord {
 test('builds one report, computes references using the reader and preserves judicial wording', async () => {
   const input = sampleRecord();
   const result = await compileCaseReport(input);
+  assert.equal(toPublishedCaseLaw(result).paragraphCycle, 'A-G');
+  assert.equal(toPublishedCaseLaw(input).paragraphCycle, undefined, 'existing reports keep their signed-off layout until reviewed again');
   assert.deepEqual(result.validation?.errors, []);
   assert.ok(hasCurrentReview(result));
   assert.notEqual(result.ratios[0].sourcePage, '999');

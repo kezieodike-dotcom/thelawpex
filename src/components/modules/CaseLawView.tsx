@@ -586,7 +586,7 @@ const getJudgmentTextForCopy = (judgment: CaseLaw): string => {
       getCaseOpeningText(judgment, totalPages),
       ...sourcePagesWithCurrentCitations.map((page, pageIndex) => [
         isSourceLinkedReport(judgment) && pageIndex >= leadPageIndex
-          ? sourceLinkedReportSections(page.blocks).flatMap(section => [
+          ? sourceLinkedReportSections(page.blocks, completeLetterCycle(judgment, pageIndex, sourcePages.length)).flatMap(section => [
               section.heading,
               ...section.paragraphs.map(paragraph => `${paragraph.label}  ${paragraph.text}`),
             ].filter(Boolean)).join('\n\n')
@@ -1800,7 +1800,10 @@ const reportParagraphsFromSourceBlocks = (blocks: SourceJudgmentBlock[]) =>
 
 // These sections are shared by the reader and citation index. A letter belongs
 // to the text beside it, and stays attached to that text on every screen size.
-const sourceLinkedReportSections = (blocks: SourceJudgmentBlock[]): ReportSection[] => {
+const completeLetterCycle = (judgment: CaseLaw, pageIndex: number, pageCount: number) =>
+  judgment.paragraphCycle === 'A-G' && pageIndex < pageCount - 1;
+
+const sourceLinkedReportSections = (blocks: SourceJudgmentBlock[], completeCycle = false): ReportSection[] => {
   const sections: Array<{ heading?: string; text: string }> = [];
   let heading: string | undefined;
   let text: string[] = [];
@@ -1826,6 +1829,29 @@ const sourceLinkedReportSections = (blocks: SourceJudgmentBlock[]): ReportSectio
     if (!section) break;
     const tail = section.paragraphs.pop()!;
     section.paragraphs[section.paragraphs.length - 1].text += ` ${tail.text}`;
+  }
+  if (completeCycle) {
+    // Split within one opinion at a time. Prefer a nearby sentence boundary,
+    // otherwise split between words; never manufacture a labelled empty row.
+    const rows = result.flatMap(section => section.paragraphs.map(row => ({ section, row })));
+    while (rows.length < PARAGRAPH_LABELS.length) {
+      const longest = rows.filter(({ row }) => row.text.includes(' ')).sort((a, b) => b.row.text.length - a.row.text.length)[0];
+      if (!longest) break;
+      const { row, section } = longest;
+      const words = row.text.split(' ');
+      const middle = row.text.length / 2;
+      let offset = 0, bestScore = Infinity, cut = 1;
+      for (let i = 1; i < words.length; i++) {
+        offset += words[i - 1].length + 1;
+        const distance = Math.abs(offset - middle);
+        const score = distance - (/[.!?]["')\]]?$/.test(words[i - 1]) ? middle / 3 : 0);
+        if (score < bestScore) { bestScore = score; cut = i; }
+      }
+      const next = { label: '', text: words.slice(cut).join(' ') };
+      row.text = words.slice(0, cut).join(' ');
+      section.paragraphs.splice(section.paragraphs.indexOf(row) + 1, 0, next);
+      rows.push({ section, row: next });
+    }
   }
   let index = 0;
   return result.map(section => ({ ...section, paragraphs: section.paragraphs.map(paragraph => ({ ...paragraph, label: paragraphLabel(index++) })) }));
@@ -1919,7 +1945,7 @@ const buildCurrentReportCitationTargets = (
       let judge: string | undefined;
       return sourcePages.flatMap((page, pageIndex) => {
         if (pageIndex < leadPageIndex) return [];
-        return sourceLinkedReportSections(page.blocks).flatMap(section => {
+        return sourceLinkedReportSections(page.blocks, completeLetterCycle(judgment, pageIndex, sourcePages.length)).flatMap(section => {
           if (section.heading) judge = section.heading;
           return section.paragraphs.map(paragraph => ({ pageNumber: pageIndex + 2, ...paragraph, judge }));
         });
@@ -2353,6 +2379,7 @@ export const WholeCasePanel: React.FC<{
                     judgment={judgment}
                     blocks={page.blocks}
                     reparagraph={shouldReparagraph}
+                    completeCycle={completeLetterCycle(judgment, pageIndex, sourcePages.length)}
                   />
                 </CaseReportPage>
               );
@@ -2580,7 +2607,8 @@ const SourceJudgmentText: React.FC<{
   judgment: CaseLaw;
   blocks: SourceJudgmentBlock[];
   reparagraph?: boolean;
-}> = ({ judgment, blocks, reparagraph = false }) => {
+  completeCycle?: boolean;
+}> = ({ judgment, blocks, reparagraph = false, completeCycle = false }) => {
   const displayBlocks = blocks;
 
   return (
@@ -2593,7 +2621,7 @@ const SourceJudgmentText: React.FC<{
     >
       {reparagraph ? (
         <>
-          {(isSourceLinkedReport(judgment) ? sourceLinkedReportSections(blocks) : reportSectionsFromSourceBlocks(blocks)).map((section, sectionIndex) => (
+          {(isSourceLinkedReport(judgment) ? sourceLinkedReportSections(blocks, completeCycle) : reportSectionsFromSourceBlocks(blocks)).map((section, sectionIndex) => (
             <React.Fragment key={`report-section-${sectionIndex}`}>
               {section.heading && (
                 <p className="font-sans text-base font-black uppercase tracking-[0.08em] text-neutral-950 sm:text-lg">

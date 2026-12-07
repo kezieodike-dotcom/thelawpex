@@ -93,6 +93,8 @@ export interface AreaResourceBundle {
 
 export interface CaseLaw {
   reportFormatVersion?: 'lawpex-reviewed-v1';
+  /** Complete each non-final opinion page before restarting the paragraph letters. */
+  paragraphCycle?: 'A-G';
   ratioSourceReferences?: Array<{ page: number; paragraph: string }>;
   id: string;
   title: string;

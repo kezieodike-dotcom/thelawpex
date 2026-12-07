@@ -23,6 +23,7 @@ const recordSchema = z.object({
   sourceExtraction: z.object({ text: z.string(), sha256: z.string(), textSha256: z.string(), pages: z.number(), incomplete: z.boolean() }).optional(),
   leadingJudgmentHeading: z.string().optional(), duplicateResolution: z.string().optional(), principleSources: strings.optional(),
   preparedReportText: z.string().optional(),
+  paragraphCycle: z.literal('A-G').optional(),
   validation: z.object({ fingerprint: z.string(), errors: strings, checkedAt: z.string(), evidence: z.array(z.any()) }).passthrough().optional(),
   review: z.object({ reviewer: z.string(), source: z.boolean(), metadata: z.boolean(), ratios: z.boolean(), principles: z.boolean() }).optional(),
 });

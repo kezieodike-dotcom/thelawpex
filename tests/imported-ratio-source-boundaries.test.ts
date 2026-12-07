@@ -75,6 +75,7 @@ for (const id of LANDMARK_CASES.map(judgment => judgment.id)) {
     const judgment = loadCase(id);
     const { targets, pages, correctedPages, ratios: ratioPoints } = inspectRatioSources(judgment);
     const ratios = auditCaseRatioCitations(judgment);
+    const leadIndex = pages.findIndex(p => p.blocks.some(b => b.startsLeadingJudgment));
     const html = renderToStaticMarkup(React.createElement(WholeCasePanel, { judgment }));
     const renderedTargets: Array<{ pageNumber: number; label: string; text: string }> = [];
     for (const article of html.matchAll(/<article\b[^>]*data-report-page-number="(\d+)"[^>]*>([\s\S]*?)<\/article>/g)) {
@@ -84,6 +85,9 @@ for (const id of LANDMARK_CASES.map(judgment => judgment.id)) {
         renderedTargets.push({ pageNumber: Number(article[1]), label: paragraph[1], text: decode(paragraph[2]).slice(1) });
       }
       assert.deepEqual(labels, 'ABCDEFG'.slice(0, labels.length).split(''), `page ${article[1]} must have unique, ordered labels starting at A`);
+      if (Number(id.slice(5)) >= 19 && Number(article[1]) >= leadIndex + 2 && Number(article[1]) < pages.length + 1) {
+        assert.equal(labels.join(''), 'ABCDEFG', `${id} page ${article[1]} restarts at A on the next page before finishing G`);
+      }
     }
     assert.equal(renderedTargets.length, targets.length);
     targets.forEach((target, i) => {
@@ -91,12 +95,14 @@ for (const id of LANDMARK_CASES.map(judgment => judgment.id)) {
       assert.equal(renderedTargets[i].label, target.label);
       assert.equal(normalizeQuoteText(renderedTargets[i].text), normalizeQuoteText(target.text));
     });
-    const leadIndex = pages.findIndex(p => p.blocks.some(b => b.startsLeadingJudgment));
     const headnote = correctedPages.slice(0, leadIndex).flatMap(p => p.blocks).map(b => b.text).join(' ').replace(/\s+/g, ' ');
     const normalizedHeadnote = normalizeQuoteText(headnote);
     ratios.forEach((ratio, i) => {
       assert.ok(ratio.evidence, `${id} ratio ${i + 1} needs matched source text`);
       assert.ok(ratio.evidence.coverage >= 0.9);
+      if (judgment.paragraphCycle === 'A-G') {
+        assert.deepEqual(judgment.ratioSourceReferences[i], { page: ratio.evidence.start.pageNumber, paragraph: ratio.evidence.start.label });
+      }
       assert.ok(ratio.evidence.start.pageNumber >= leadIndex + 2);
       assert.ok(ratio.evidence.end.pageNumber >= ratio.evidence.start.pageNumber);
       assert.ok(headnote.includes(ratio.attribution.replace(/\s+/g, ' ')), `${id} ratio ${i + 1} differs in the full-case headnote: ${ratio.attribution}`);

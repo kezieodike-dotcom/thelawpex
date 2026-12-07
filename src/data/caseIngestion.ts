@@ -19,6 +19,7 @@ export interface CaseAuditEvent {
 }
 
 export interface AdminCaseRecord {
+  paragraphCycle?: CaseLaw['paragraphCycle'];
   sourceExtraction?: { text: string; sha256: string; textSha256: string; pages: number; incomplete: boolean };
   leadingJudgmentHeading?: string;
   duplicateResolution?: string;
@@ -115,6 +116,7 @@ export const getPublishedIngestedCases = (): CaseLaw[] =>
 
 export const toPublishedCaseLaw = (record: AdminCaseRecord): CaseLaw => ({
   reportFormatVersion: 'lawpex-reviewed-v1',
+  paragraphCycle: record.paragraphCycle,
   ratioSourceReferences: record.ratios.map(ratio => ({ page: Number(ratio.sourcePage.split('-')[0]), paragraph: ratio.sourceParagraph.split('-')[0] })),
   id: record.id,
   title: record.title,

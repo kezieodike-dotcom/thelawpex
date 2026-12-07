@@ -20,7 +20,7 @@ export function assembleReport(record: AdminCaseRecord, judicialText: string) {
 
 export async function compileCaseReport(input: AdminCaseRecord): Promise<AdminCaseRecord> {
   const { getReportCitationTargets, isLeadingJudgmentStart } = await import('../components/modules/CaseLawView');
-  let record = { ...input, review: undefined, validation: undefined, preparedReportText: undefined } as AdminCaseRecord;
+  let record: AdminCaseRecord = { ...input, paragraphCycle: 'A-G', review: undefined, validation: undefined, preparedReportText: undefined };
   const errors = validateEditorialFields(record);
   const source = record.sourceExtraction?.text ?? '';
   const heading = record.leadingJudgmentHeading?.trim() ?? '';
